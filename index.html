@@ -489,9 +489,13 @@
               &#128193; Select Images from Phone
               <input id="creatorFileInput" type="file" accept="image/*" multiple class="hidden" />
             </label>
-            <button id="creatorLoadRepoBatchBtn" type="button" class="western-btn px-3.5 py-2 rounded-lg font-western text-xs font-bold text-[#e4ba6c]">
-              &#127760; Load 001_1–100_1
-            </button>
+            <div class="inline-flex items-center gap-1.5 bg-[#120e0b] border border-[#c89d54]/50 rounded-lg px-2 py-1">
+              <span class="text-[11px] text-[#bfb299]">Start #</span>
+              <input id="creatorStartNumInput" type="number" min="1" max="2000" value="1" class="w-16 bg-transparent text-xs font-mono text-[#e4ba6c] focus:outline-none text-center" />
+              <button id="creatorLoadRepoBatchBtn" type="button" class="western-btn px-2.5 py-1 rounded text-xs font-western font-bold text-[#e4ba6c]">
+                &#127760; Load 100
+              </button>
+            </div>
             <button id="creatorCopyBtn" type="button" class="western-btn px-3.5 py-2 rounded-lg font-western text-xs font-bold text-[#48b872]">
               &#128203; Copy Array Code
             </button>
@@ -2622,6 +2626,10 @@
 
     document.getElementById('creatorFolderSelect').addEventListener('change', (e) => {
       creatorState.folder = e.target.value;
+      const startInput = document.getElementById('creatorStartNumInput');
+      if (startInput) {
+        startInput.value = creatorState.folder === 'locations2' ? '1001' : '1';
+      }
       updateCreatorUI();
       showToast(`Target folder set to ${creatorState.folder}/`);
     });
@@ -2656,16 +2664,18 @@
     });
 
     document.getElementById('creatorLoadRepoBatchBtn').addEventListener('click', () => {
+      const startVal = Math.max(1, parseInt(document.getElementById('creatorStartNumInput').value, 10) || 1);
+      const endVal = startVal + 99;
       const batch = [];
-      for (let i = 1; i <= 100; i++) {
-        const padded = String(i).padStart(3, '0');
-        const name = `${padded}_1.jpg`;
+      for (let i = startVal; i <= endVal; i++) {
+        const padded = String(i).padStart(4, '0');
+        const name = `${padded}_2.jpg`;
         batch.push({ name, src: `${creatorState.folder}/${name}` });
       }
       creatorState.items = batch;
       creatorState.index = 0;
       updateCreatorUI();
-      showToast(`Loaded ${creatorState.folder}/001_1.jpg – 100_1.jpg`);
+      showToast(`Loaded ${creatorState.folder}/${String(startVal).padStart(4, '0')}_2.jpg – ${String(endVal).padStart(4, '0')}_2.jpg`);
     });
 
     document.getElementById('creatorSaveNextBtn').addEventListener('click', () => {
