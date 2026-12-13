@@ -2441,6 +2441,91 @@
 
       const geoPhotoWrapper = document.getElementById('geoPhotoWrapper');
       const geoPhotoImg = document.getElementById('geoPhotoImg');
+      const mapSectionCard = document.querySelector('#section-map .leather-panel');
+      const mapToolbar = document.getElementById('zoomInBtn').closest('.my-3');
+      if (mapSectionCard && mapToolbar && geoPhotoWrapper.parentElement !== mapSectionCard) {
+        mapSectionCard.insertBefore(geoPhotoWrapper, mapToolbar);
+      }
+      geoPhotoWrapper.classList.add('mt-3.5');
+
+      if (ev.img) {
+        geoPhotoErrorBox.classList.add('hidden');
+        geoPhotoImg.classList.remove('hidden');
+        geoPhotoImg.src = ev.img;
+        geoPhotoWrapper.classList.remove('hidden');
+        document.getElementById('mapPromptHint').textContent =
+          'Tap the photo to inspect full-screen, pinch or use +/− to zoom the map, and drop your pin.';
+      } else {
+        geoPhotoWrapper.classList.add('hidden');
+        document.getElementById('mapPromptHint').textContent =
+          'Pinch or use +/− to zoom, drag to pan, and tap to drop your pin. Place names reveal after locking in.';
+      }
+
+      const lockBtn = document.getElementById('lockPinBtn');
+      const nextBtn = document.getElementById('nextMapRoundBtn');
+      const feedbackBox = document.getElementById('mapRoundFeedback');
+
+      if (roundResult) {
+        userMapPin.style.left = `${roundResult.guessX}%`;
+        userMapPin.style.top = `${roundResult.guessY}%`;
+        userMapPin.classList.remove('hidden');
+
+        targetMapPin.style.left = `${ev.x}%`;
+        targetMapPin.style.top = `${ev.y}%`;
+        targetMapPin.classList.remove('hidden');
+
+        mapLineOverlay.innerHTML = `
+          <line x1="${roundResult.guessX}" y1="${roundResult.guessY}" x2="${ev.x}" y2="${ev.y}"
+            stroke="#e4ba6c" stroke-width="0.6" stroke-dasharray="1.4,1.1" />`;
+
+        lockBtn.classList.add('hidden');
+        nextBtn.classList.remove('hidden');
+        nextBtn.textContent = idx < 4 ? 'Next Location →' : 'Proceed to Lore Dossier →';
+
+        feedbackBox.classList.remove('hidden');
+        document.getElementById('mapFeedbackTitle').textContent = ev.locationTitle;
+        document.getElementById('mapFeedbackPoints').textContent = `+${roundResult.points.toLocaleString()} pts`;
+        document.getElementById('mapFeedbackDesc').textContent = ev.summary;
+      } else {
+        targetMapPin.classList.add('hidden');
+        mapLineOverlay.innerHTML = '';
+        feedbackBox.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        lockBtn.classList.remove('hidden');
+
+        if (prog.mapPendingPin) {
+          userMapPin.style.left = `${prog.mapPendingPin.x}%`;
+          userMapPin.style.top = `${prog.mapPendingPin.y}%`;
+          userMapPin.classList.remove('hidden');
+          lockBtn.disabled = false;
+        } else {
+          userMapPin.classList.add('hidden');
+          lockBtn.disabled = true;
+        }
+      }
+
+      const historyStrip = document.getElementById('mapHistoryStrip');
+      historyStrip.innerHTML = Array.from({ length: 5 }, (_, i) => {
+        const res = prog.mapRounds[i];
+        const isCurrent = i === idx;
+        return `
+          <div class="p-2 rounded-lg text-center border ${
+            isCurrent
+              ? 'bg-[#2b2017] border-[#e4ba6c]'
+              : res
+              ? 'bg-[#1a291f] border-[#48b872]/50'
+              : 'bg-[#140f0c] border-[#c89d54]/20'
+          }">
+            <div class="text-[10px] uppercase text-[#bfb299]">Rd ${i + 1}</div>
+            <div class="font-western text-xs font-bold ${res ? 'text-[#e4ba6c]' : 'text-[#7d6f5b]'}">
+              ${res ? `${res.points} pts` : '—'}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    const geoLightboxModal = document.getElementById('geoLightboxModal');
+    const geoLightboxImg = document.getElementById('geoLightboxImg');
     const geoPhotoErrorBox = document.getElementById('geoPhotoErrorBox');
     geoPhotoImg.addEventListener('load', () => {
       geoPhotoImg.classList.remove('hidden');
