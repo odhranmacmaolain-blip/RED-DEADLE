@@ -2441,6 +2441,7 @@
 
       const geoPhotoWrapper = document.getElementById('geoPhotoWrapper');
       const geoPhotoImg = document.getElementById('geoPhotoImg');
+      const geoPhotoErrorBox = document.getElementById('geoPhotoErrorBox');
       const mapSectionCard = document.querySelector('#section-map .leather-panel');
       const mapToolbar = document.getElementById('zoomInBtn').closest('.my-3');
       if (mapSectionCard && mapToolbar && geoPhotoWrapper.parentElement !== mapSectionCard) {
@@ -2526,10 +2527,16 @@
 
     const geoLightboxModal = document.getElementById('geoLightboxModal');
     const geoLightboxImg = document.getElementById('geoLightboxImg');
-    const geoPhotoErrorBox = document.getElementById('geoPhotoErrorBox');
-    geoPhotoImg.addEventListener('load', () => {
-      geoPhotoImg.classList.remove('hidden');
-      geoPhotoErrorBox.classList.add('hidden');
+    const geoPhotoImgEl = document.getElementById('geoPhotoImg');
+    const geoPhotoErrorBoxEl = document.getElementById('geoPhotoErrorBox');
+    geoPhotoImgEl.addEventListener('load', () => {
+      geoPhotoImgEl.classList.remove('hidden');
+      geoPhotoErrorBoxEl.classList.add('hidden');
+    });
+    geoPhotoImgEl.addEventListener('error', () => {
+      geoPhotoImgEl.classList.add('hidden');
+      document.getElementById('geoPhotoErrorPath').textContent = geoPhotoImgEl.getAttribute('src') || '';
+      geoPhotoErrorBoxEl.classList.remove('hidden');
     });
     geoPhotoImg.addEventListener('error', () => {
       geoPhotoImg.classList.add('hidden');
