@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -451,6 +450,9 @@
               alt="Mystery RDR2 Location"
               class="w-full max-h-64 sm:max-h-80 object-cover cursor-zoom-in transition duration-200 group-hover:brightness-105"
             />
+            <div id="geoPhotoErrorBox" class="hidden p-4 text-center text-xs text-[#f28b82] bg-[#2a1212]">
+              Could not load <code id="geoPhotoErrorPath" class="font-bold"></code> from GitHub yet. Tap <strong>Select Images from Phone</strong> to preview directly from your device!
+            </div>
             <button
               id="expandGeoPhotoBtn"
               type="button"
@@ -503,6 +505,7 @@
               <span>Photo <strong id="creatorQueuePos" class="text-[#e4ba6c]">1 / 1</strong>: <code id="creatorFileName" class="text-[#f3e9d2]">001_1.jpg</code></span>
               <span id="creatorCoordReadout" class="font-mono text-[#e4ba6c]">Tap map to pick spot</span>
             </div>
+            <div id="creatorPreviewSlot"></div>
             <div class="flex flex-col sm:flex-row gap-2">
               <input
                 id="creatorLabelInput"
@@ -2438,90 +2441,16 @@
 
       const geoPhotoWrapper = document.getElementById('geoPhotoWrapper');
       const geoPhotoImg = document.getElementById('geoPhotoImg');
-      if (ev.img && !creatorState.active) {
-        geoPhotoImg.src = ev.img;
-        geoPhotoWrapper.classList.remove('hidden');
-      } else if (!creatorState.active) {
-        geoPhotoWrapper.classList.add('hidden');
-      }
-
-      const lockBtn = document.getElementById('lockPinBtn');
-      const nextBtn = document.getElementById('nextMapRoundBtn');
-      const feedback = document.getElementById('mapRoundFeedback');
-
-      if (roundResult) {
-        userMapPin.style.left = `${roundResult.guessX}%`;
-        userMapPin.style.top = `${roundResult.guessY}%`;
-        userMapPin.classList.remove('hidden');
-
-        targetMapPin.style.left = `${ev.x}%`;
-        targetMapPin.style.top = `${ev.y}%`;
-        targetMapPin.classList.remove('hidden');
-
-        mapLineOverlay.innerHTML = `
-          <line x1="${roundResult.guessX}" y1="${roundResult.guessY}" x2="${ev.x}" y2="${ev.y}"
-            stroke="#e4ba6c" stroke-width="0.6" stroke-dasharray="1.4,1" />
-        `;
-
-        lockBtn.classList.add('hidden');
-        nextBtn.classList.remove('hidden');
-        nextBtn.textContent = idx < 4 ? 'Next Event →' : 'Continue to Lore Dossier →';
-
-        feedback.classList.remove('hidden');
-        document.getElementById('mapFeedbackTitle').textContent = ev.locationTitle;
-        document.getElementById('mapFeedbackPoints').textContent = `+${roundResult.points} pts`;
-        document.getElementById('mapFeedbackDesc').textContent = ev.summary;
-      } else {
-        targetMapPin.classList.add('hidden');
-        mapLineOverlay.innerHTML = '';
-
-        if (prog.mapPendingPin) {
-          userMapPin.style.left = `${prog.mapPendingPin.x}%`;
-          userMapPin.style.top = `${prog.mapPendingPin.y}%`;
-          userMapPin.classList.remove('hidden');
-          lockBtn.disabled = false;
-        } else {
-          userMapPin.classList.add('hidden');
-          lockBtn.disabled = true;
-        }
-
-        lockBtn.classList.remove('hidden');
-        nextBtn.classList.add('hidden');
-        feedback.classList.add('hidden');
-      }
-
-      const strip = document.getElementById('mapHistoryStrip');
-      strip.innerHTML = [0, 1, 2, 3, 4]
-        .map((rIdx) => {
-          const r = prog.mapRounds[rIdx];
-          const isCurrent = rIdx === idx;
-          const borderClass = isCurrent ? 'border-[#e4ba6c]' : 'border-[#c89d54]/25';
-          const bgClass = r ? 'bg-[#241c15]' : 'bg-[#140f0c]';
-          return `
-            <button type="button" onclick="jumpToMapRound(${rIdx})" ${!r && rIdx > prog.mapRounds.length ? 'disabled' : ''}
-              class="${bgClass} border ${borderClass} rounded-lg p-2 text-center disabled:opacity-40">
-              <div class="text-[10px] uppercase text-[#bfb299]">Rd ${rIdx + 1}</div>
-              <div class="font-western text-xs font-bold ${r ? 'text-[#e4ba6c]' : 'text-[#7d6f5b]'}">
-                ${r ? r.points : '—'}
-              </div>
-            </button>`;
-        })
-        .join('');
-    }
-
-    window.jumpToMapRound = function (rIdx) {
-      const prog = getProgress();
-      if (rIdx <= prog.mapRounds.length && rIdx < 5) {
-        prog.mapRoundIndex = rIdx;
-        renderMapStage();
-      }
-    };
-
-    // =========================================================================
-    // 9B. GEOGUESSR PHOTO LIGHTBOX & CREATOR PIN-DROPPER (?creator=1)
-    // =========================================================================
-    const geoLightboxModal = document.getElementById('geoLightboxModal');
-    const geoLightboxImg = document.getElementById('geoLightboxImg');
+    const geoPhotoErrorBox = document.getElementById('geoPhotoErrorBox');
+    geoPhotoImg.addEventListener('load', () => {
+      geoPhotoImg.classList.remove('hidden');
+      geoPhotoErrorBox.classList.add('hidden');
+    });
+    geoPhotoImg.addEventListener('error', () => {
+      geoPhotoImg.classList.add('hidden');
+      document.getElementById('geoPhotoErrorPath').textContent = geoPhotoImg.getAttribute('src') || '';
+      geoPhotoErrorBox.classList.remove('hidden');
+    });
 
     function openGeoLightbox(src) {
       if (!src) return;
@@ -2583,6 +2512,13 @@
 
       const geoPhotoWrapper = document.getElementById('geoPhotoWrapper');
       const geoPhotoImg = document.getElementById('geoPhotoImg');
+      const previewSlot = document.getElementById('creatorPreviewSlot');
+      if (previewSlot && geoPhotoWrapper.parentElement !== previewSlot) {
+        previewSlot.appendChild(geoPhotoWrapper);
+      }
+      geoPhotoWrapper.classList.remove('mt-3.5');
+      geoPhotoErrorBox.classList.add('hidden');
+      geoPhotoImg.classList.remove('hidden');
       geoPhotoImg.src = currentItem.src;
       geoPhotoWrapper.classList.remove('hidden');
 
