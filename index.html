@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -30,7 +29,7 @@
       --shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -484,13 +483,20 @@
       align-items: center;
       gap: 10px;
       min-width: 190px;
+      background: rgba(24, 16, 11, 0.92);
+      border: 1px solid rgba(228, 186, 108, 0.32);
+      border-radius: 10px;
+      padding: 8px 12px;
+      flex-shrink: 0;
     }
 
     .timer-readout {
       font-family: "JetBrains Mono", monospace;
-      font-size: 1.15rem;
+      font-size: 1.05rem;
       font-weight: 700;
       color: var(--gold-bright);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .timer-readout.urgent {
@@ -503,7 +509,7 @@
       background: rgba(255, 255, 255, 0.08);
       border-radius: 999px;
       overflow: hidden;
-      min-width: 80px;
+      min-width: 72px;
     }
 
     .timer-bar-fill {
@@ -529,6 +535,7 @@
 
     .krillion-input-row {
       display: flex;
+      align-items: center;
       gap: 10px;
       margin-top: 14px;
       flex-wrap: wrap;
@@ -860,13 +867,6 @@
           <strong id="krillionQCounter" style="font-family:'JetBrains Mono', monospace; color:var(--gold-bright);">Question 1 / 7</strong>
         </div>
 
-        <div class="timer-box">
-          <span id="krillionTimerText" class="timer-readout">25.0s</span>
-          <div class="timer-bar-track">
-            <div id="krillionTimerBar" class="timer-bar-fill"></div>
-          </div>
-        </div>
-
         <div style="text-align:right;">
           <div class="section-eyebrow" style="margin-bottom:2px;">Distance &amp; Score</div>
           <strong id="krillionHudStats" style="font-family:'JetBrains Mono', monospace; color:var(--gold-bright);">0 mi • 0 pts</strong>
@@ -898,6 +898,12 @@
               autocapitalize="off"
               spellcheck="false"
             />
+            <div id="krillionTimerBox" class="timer-box" aria-live="polite">
+              <span id="krillionTimerText" class="timer-readout">25.0s</span>
+              <div class="timer-bar-track">
+                <div id="krillionTimerBar" class="timer-bar-fill"></div>
+              </div>
+            </div>
             <button type="submit" id="krillionSubmitBtn" class="btn-primary">Submit</button>
           </form>
         </div>
@@ -1136,7 +1142,7 @@
           makeItem("Legendary White Bison", 1), makeItem("Legendary Buck", 1),
           makeItem("Legendary Wolf", 1), makeItem("Legendary Boar", 1), makeItem("Legendary Cougar", 1),
           makeItem("Legendary Bullgator", 2), makeItem("Legendary Moose", 2),
-          makeItem("Legendary Elk", 2), makeItem("Legendary Ram", 2), makeItem("Legendary Beaver", 2),
+          makeItem("Legendary Elk", 3), makeItem("Legendary Ram", 2), makeItem("Legendary Beaver", 2),
           makeItem("Legendary Fox", 3), makeItem("Legendary Coyote", 3), makeItem("Legendary Pronghorn", 3),
           makeItem("Legendary Giaguaro Panther", 3, ["legendary panther"]),
           makeItem("Legendary Tatanka Bison", 4), makeItem("Legendary Bluegill", 4),
@@ -1144,7 +1150,11 @@
           makeItem("Legendary Northern Pike", 4), makeItem("Legendary Longnose Gar", 4),
           makeItem("Legendary Lake Sturgeon", 4), makeItem("Legendary Smallmouth Bass", 4),
           makeItem("Legendary Sockeye Salmon", 4), makeItem("Legendary Rock Bass", 4),
-          makeItem("Legendary Bullhead Catfish", 5), makeItem("Legendary Perch", 5)
+          makeItem("Legendary Bullhead Catfish", 5), makeItem("Legendary Perch", 5),
+          makeItem("Legendary Chain Pickerel", 4, ["chain pickerel"]),
+          makeItem("Legendary Channel Catfish", 4, ["channel catfish"]),
+          makeItem("Legendary Muskie", 4, ["muskie"]),
+          makeItem("Legendary Redfin Pickerel", 4, ["redfin pickerel"])
         ],
         herbs: [
           makeItem("Yarrow", 1), makeItem("Indian Tobacco", 1), makeItem("Wild Mint", 1),
@@ -1176,57 +1186,55 @@
           makeItem("Sawed-Off Shotgun", 4), makeItem("Fire Bottle", 4),
           makeItem("Dynamite", 4), makeItem("Rare Rolling Block Rifle", 4),
           makeItem("Viking Hatchet", 5), makeItem("Antler Knife", 5), makeItem("Volcanic Pistol", 2),
-makeItem("Semi-Automatic Pistol", 3, ["semi auto pistol", "semiauto pistol", "semi automatic pistol"]),
-makeItem("Mauser Pistol", 3, ["mauser"]),
-makeItem("M1899 Pistol", 3, ["m1899"]),
-makeItem("LeMat Revolver", 3, ["lemat"]),
-makeItem("Navy Revolver", 4, ["navy"]),
-makeItem("Flaco's Revolver", 4, ["flacos revolver", "flanco revolver", "flaco hernandez revolver"]),
-makeItem("Granger's Revolver", 4, ["grangers revolver", "emmet grangers revolver"]),
-makeItem("Calloway's Revolver", 4, ["calloways revolver", "jim boy calloways revolver"]),
-makeItem("Micah's Revolver", 4, ["micahs revolver"]),
-makeItem("John's Cattleman Revolver", 4, ["johns cattleman revolver", "john marstons revolver"]),
-makeItem("High Roller Double-Action Revolver", 4, ["high roller revolver", "high roller double action revolver"]),
-makeItem("Algernon's Revolver", 4, ["algernons revolver", "algernon wasps revolver"]),
-makeItem("Lowry's Revolver", 5, ["lowrys revolver"]),
+          makeItem("Semi-Automatic Pistol", 3, ["semi auto pistol", "semiauto pistol", "semi automatic pistol"]),
+          makeItem("Mauser Pistol", 3, ["mauser"]),
+          makeItem("M1899 Pistol", 3, ["m1899"]),
+          makeItem("LeMat Revolver", 3, ["lemat"]),
+          makeItem("Navy Revolver", 4, ["navy"]),
+          makeItem("Flaco's Revolver", 4, ["flacos revolver", "flanco revolver", "flaco hernandez revolver"]),
+          makeItem("Granger's Revolver", 4, ["grangers revolver", "emmet grangers revolver"]),
+          makeItem("Calloway's Revolver", 4, ["calloways revolver", "jim boy calloways revolver"]),
+          makeItem("Micah's Revolver", 4, ["micahs revolver"]),
+          makeItem("John's Cattleman Revolver", 4, ["johns cattleman revolver", "john marstons revolver"]),
+          makeItem("High Roller Double-Action Revolver", 4, ["high roller revolver", "high roller double action revolver"]),
+          makeItem("Algernon's Revolver", 4, ["algernons revolver", "algernon wasps revolver"]),
+          makeItem("Lowry's Revolver", 5, ["lowrys revolver"]),
           makeItem("Evans Repeater", 3, ["evans"]),
           makeItem("Elephant Rifle", 4, ["elephant"]),
           makeItem("Rare Shotgun", 4, ["hermits shotgun", "rare double barreled shotgun"]),
           makeItem("Arrows", 1, ["arrow", "regular arrow", "regular arrows"]),
-makeItem("Improved Arrows", 2, ["improved arrow"]),
-makeItem("Small Game Arrows", 2, ["small game arrow"]),
-makeItem("Poison Arrows", 3, ["poison arrow"]),
-makeItem("Fire Arrows", 3, ["fire arrow"]),
-makeItem("Dynamite Arrows", 4, ["dynamite arrow", "explosive arrow", "explosive arrows"]),
+          makeItem("Improved Arrows", 2, ["improved arrow"]),
+          makeItem("Small Game Arrows", 2, ["small game arrow"]),
+          makeItem("Poison Arrows", 3, ["poison arrow"]),
+          makeItem("Fire Arrows", 3, ["fire arrow"]),
+          makeItem("Dynamite Arrows", 4, ["dynamite arrow", "explosive arrow", "explosive arrows"]),
           makeItem("Fists", 1, ["unarmed", "bare hands"]),
-makeItem("Hatchet", 2),
-makeItem("Machete", 3),
-makeItem("Cleaver", 3),
-makeItem("Broken Pirate Sword", 4, ["pirate sword"]),
-makeItem("John's Knife", 4, ["johns knife"]),
-makeItem("Civil War Knife", 4),
-makeItem("Jawbone Knife", 4),
-makeItem("Wide-Blade Knife", 4, ["wide blade knife"]),
-makeItem("Ornate Dagger", 4, ["vampire dagger"]),
-makeItem("Hewing Hatchet", 4),
-makeItem("Stone Hatchet", 4),
-makeItem("Hunter Hatchet", 4),
-makeItem("Rusted Hunter Hatchet", 4),
-makeItem("Double Bit Hatchet", 4),
-makeItem("Rusted Double Bit Hatchet", 4),
+          makeItem("Hatchet", 2),
+          makeItem("Machete", 3),
+          makeItem("Cleaver", 3),
+          makeItem("Broken Pirate Sword", 4, ["pirate sword"]),
+          makeItem("John's Knife", 4, ["johns knife"]),
+          makeItem("Civil War Knife", 4),
+          makeItem("Jawbone Knife", 4),
+          makeItem("Wide-Blade Knife", 4, ["wide blade knife"]),
+          makeItem("Ornate Dagger", 4, ["vampire dagger"]),
+          makeItem("Hewing Hatchet", 4),
+          makeItem("Stone Hatchet", 4),
+          makeItem("Hunter Hatchet", 4),
+          makeItem("Rusted Hunter Hatchet", 4),
+          makeItem("Double Bit Hatchet", 4),
+          makeItem("Rusted Double Bit Hatchet", 4),
           makeItem("Lasso", 1, ["rope"]),
-makeItem("Reinforced Lasso", 3),
-makeItem("Volatile Fire Bottle", 3),
-makeItem("Volatile Dynamite", 3),
-makeItem("Improved Throwing Knife", 3),
-makeItem("Poison Throwing Knife", 3),
-makeItem("Improved Tomahawk", 3),
-makeItem("Flammable Moonshine", 4),
-makeItem("Toxic Moonshine", 4),
-makeItem("Homing Tomahawk", 4),
-makeItem("Ancient Tomahawk", 4),
-          
-          
+          makeItem("Reinforced Lasso", 3),
+          makeItem("Volatile Fire Bottle", 3),
+          makeItem("Volatile Dynamite", 3),
+          makeItem("Improved Throwing Knife", 3),
+          makeItem("Poison Throwing Knife", 3),
+          makeItem("Improved Tomahawk", 3),
+          makeItem("Flammable Moonshine", 4),
+          makeItem("Toxic Moonshine", 4),
+          makeItem("Homing Tomahawk", 4),
+          makeItem("Ancient Tomahawk", 4)
         ],
         valuables: [
           makeItem("Gold Bar", 1), makeItem("Gold Nugget", 1), makeItem("Gold Ingot", 1),
@@ -1241,6 +1249,20 @@ makeItem("Ancient Tomahawk", 4),
           makeItem("Bison Horn Talisman", 4), makeItem("Boar Tusk Talisman", 4),
           makeItem("Eagle Talon Talisman", 4), makeItem("Iguana Scale Trinket", 4),
           makeItem("Raven Claw Talisman", 5), makeItem("Old Brass Compass", 5)
+        ],
+        fish: [
+          makeItem("Bluegill", 1), makeItem("Largemouth Bass", 1), makeItem("Smallmouth Bass", 1),
+          makeItem("Rock Bass", 1), makeItem("Perch", 1), makeItem("Chain Pickerel", 1),
+          makeItem("Rainbow Trout", 2), makeItem("Steelhead Trout", 2), makeItem("Sockeye Salmon", 2),
+          makeItem("Northern Pike", 2), makeItem("Longnose Gar", 2), makeItem("Bullhead Catfish", 2),
+          makeItem("Channel Catfish", 3), makeItem("Lake Sturgeon", 3), makeItem("Muskie", 3),
+          makeItem("Redfin Pickerel", 3), makeItem("Legendary Bluegill", 3), makeItem("Legendary Rock Bass", 3),
+          makeItem("Legendary Largemouth Bass", 4), makeItem("Legendary Smallmouth Bass", 4),
+          makeItem("Legendary Steelhead Trout", 4), makeItem("Legendary Sockeye Salmon", 4),
+          makeItem("Legendary Northern Pike", 4), makeItem("Legendary Longnose Gar", 4),
+          makeItem("Legendary Lake Sturgeon", 4), makeItem("Legendary Chain Pickerel", 4),
+          makeItem("Legendary Channel Catfish", 4), makeItem("Legendary Redfin Pickerel", 4),
+          makeItem("Legendary Bullhead Catfish", 5), makeItem("Legendary Muskie", 5)
         ],
         strangers: [
           makeItem("The Noblest of Men, and a Woman", 1, ["gunslingers"]),
@@ -1263,6 +1285,118 @@ makeItem("Ancient Tomahawk", 4),
         ]
       };
 
+      const CHALLENGE_POOLS = {
+        "Bandit": [
+          makeItem("Hold up 5 townsfolk", 1, ["hold up 5 townsfolk.", "rob 5 townsfolk", "bandit 1"]),
+          makeItem("Rob 2 coaches or return 2 stolen coaches to a Fence", 2, ["rob 2 coaches", "bandit 2"]),
+          makeItem("Rob the cash register in 4 shops in one day", 2, ["rob 4 shops", "rob 4 cash registers", "bandit 3"]),
+          makeItem("Rob 3 coaches or return 3 stolen coaches to a Fence in one day", 3, ["rob 3 coaches", "bandit 4"]),
+          makeItem("Amass a 50 worth of cash and valuables from townsfolk and travellers", 2, ["amass 50 worth", "amass $50", "50 dollars from townsfolk", "bandit 5"]),
+          makeItem("Steal 7 wagons and sell them to the Fence at Emerald Ranch", 3, ["steal 7 wagons", "sell 7 wagons", "bandit 6"]),
+          makeItem("Hogtie someone and leave them on railroad tracks 3 times", 3, ["hogtie on railroad tracks", "railroad tracks 3 times", "bandit 7"]),
+          makeItem("Complete 5 train robberies without dying or being caught", 4, ["5 train robberies", "complete 5 train robberies", "bandit 8"]),
+          makeItem("Amass a $250 bounty in one state", 4, ["250 bounty", "bandit 9"]),
+          makeItem("Steal 5 horses and sell them to the Horse Fence", 5, ["steal 5 horses", "horse fence", "bandit 10"])
+        ],
+        "Explorer": [
+          makeItem("Find a treasure map", 1, ["find a treasure map.", "explorer 1"]),
+          makeItem("Find a treasure (Explorer 2)", 2, ["find a treasure", "explorer 2"]),
+          makeItem("Find a treasure (Explorer 3)", 2, ["explorer 3"]),
+          makeItem("Find a treasure (Explorer 4)", 3, ["explorer 4"]),
+          makeItem("Find a treasure (Explorer 5)", 3, ["explorer 5"]),
+          makeItem("Find a treasure (Explorer 6)", 3, ["explorer 6"]),
+          makeItem("Find a treasure (Explorer 7)", 4, ["explorer 7"]),
+          makeItem("Find a treasure (Explorer 8)", 4, ["explorer 8"]),
+          makeItem("Find a treasure (Explorer 9)", 4, ["explorer 9"]),
+          makeItem("Find a treasure (Explorer 10)", 5, ["explorer 10"])
+        ],
+        "Gambler": [
+          makeItem("Win 5 hands of Poker", 1, ["win 5 hands of poker.", "5 hands of poker", "gambler 1"]),
+          makeItem("Double down and win at Blackjack 5 times", 2, ["double down blackjack", "blackjack 5 times", "gambler 2"]),
+          makeItem("Win 3 games of Five Finger Fillet", 2, ["five finger fillet 3 games", "gambler 3"]),
+          makeItem("Bust one Poker opponent out at Flatneck Station, Saint Denis and Valentine", 3, ["bust poker opponent", "gambler 4"]),
+          makeItem("Win 3 rounds of Dominoes without drawing tiles against 2 or fewer opponents", 3, ["dominoes without drawing", "gambler 5"]),
+          makeItem("Beat the Blackjack dealer in Rhodes and Van Horn", 3, ["blackjack rhodes and van horn", "gambler 6"]),
+          makeItem("Beat the Five Finger Fillet opponent in Strawberry, Valentine and Van Horn", 4, ["five finger fillet strawberry valentine van horn", "gambler 7"]),
+          makeItem("Win 3 hands of Blackjack with 3 hits or more", 5, ["blackjack 3 hits", "gambler 8"]),
+          makeItem("Win 3 games of Dominoes in a row", 4, ["3 games of dominoes in a row", "gambler 9"]),
+          makeItem("Win 3 hands of Poker in a row", 4, ["3 hands of poker in a row", "gambler 10"])
+        ],
+        "Herbalist": [
+          makeItem("Pick 6 Yarrow", 1, ["pick 6 yarrow.", "6 yarrow", "herbalist 1"]),
+          makeItem("Pick and eat 4 species of berry", 1, ["eat 4 species of berry", "4 berries", "herbalist 2"]),
+          makeItem("Craft 7 items using Sage", 2, ["craft 7 items using sage", "herbalist 3"]),
+          makeItem("Pick 5 mushrooms and feed them to your horse", 2, ["5 mushrooms horse", "feed mushrooms to horse", "herbalist 4"]),
+          makeItem("Craft 9 items using Indian Tobacco", 3, ["indian tobacco 9 items", "herbalist 5"]),
+          makeItem("Pick 15 different species of herb", 3, ["15 different herbs", "herbalist 6"]),
+          makeItem("Craft and use 5 Special Miracle Tonics", 3, ["5 special miracle tonics", "herbalist 7"]),
+          makeItem("Use Oleander Sage to craft 6 poison weapons", 4, ["oleander sage poison weapons", "herbalist 8"]),
+          makeItem("Pick one of each species of herb", 5, ["one of each herb", "all herbs", "herbalist 9"]),
+          makeItem("Season and cook all 11 types of meat", 4, ["cook 11 types of meat", "season and cook meat", "herbalist 10"])
+        ],
+        "Horseman": [
+          makeItem("Kill 5 rabbits from horseback", 1, ["5 rabbits from horseback", "horseman 1"]),
+          makeItem("Jump over 3 obstacles in 15 seconds", 1, ["jump 3 obstacles", "horseman 2"]),
+          makeItem("Ride from Valentine to Rhodes in less than 5 minutes", 2, ["valentine to rhodes", "horseman 3"]),
+          makeItem("While mounted, drag a victim for 3300 feet using your lasso", 3, ["drag victim 3300 feet", "lasso drag", "horseman 4"]),
+          makeItem("Trample 5 animals while on horseback", 2, ["trample 5 animals", "horseman 5"]),
+          makeItem("Ride from Strawberry to Saint Denis in less than 9 minutes without touching water", 3, ["strawberry to saint denis", "horseman 6"]),
+          makeItem("Kill 7 enemies from horseback without dismounting", 3, ["7 enemies from horseback", "horseman 7"]),
+          makeItem("Kill 9 predators from horseback", 4, ["9 predators from horseback", "horseman 8"]),
+          makeItem("Ride from Van Horn to Blackwater in less than 17 minutes without touching water", 4, ["van horn to blackwater", "horseman 9"]),
+          makeItem("Break every wild horse breed", 5, ["break every wild horse", "horseman 10"])
+        ],
+        "Master Hunter": [
+          makeItem("Skin 3 deer", 1, ["skin 3 deer.", "master hunter 1"]),
+          makeItem("Collect 3 perfect rabbit pelts", 1, ["3 perfect rabbit pelts", "master hunter 2"]),
+          makeItem("Track 10 different animal species using binoculars", 2, ["track 10 animals binoculars", "master hunter 3"]),
+          makeItem("Call an animal and get a clean kill 5 times", 2, ["call an animal clean kill", "master hunter 4"]),
+          makeItem("Skin 3 black or grizzly bears", 3, ["skin 3 bears", "master hunter 5"]),
+          makeItem("Complete a bow-hunting challenge involving cougars", 4, ["cougar bow hunting", "kill 5 cougars with bow", "master hunter 6"]),
+          makeItem("Use bait to lure and hunt a herbivore and a predator", 3, ["bait herbivore and predator", "master hunter 7"]),
+          makeItem("Catch 3 small fish without a fishing rod", 3, ["3 small fish without fishing rod", "master hunter 8"]),
+          makeItem("Find an opossum playing possum", 4, ["opossum playing possum", "master hunter 9"]),
+          makeItem("Find the Legendary Panther Giaguaro", 5, ["legendary panther giaguaro", "giaguaro", "master hunter 10"])
+        ],
+        "Sharpshooter": [
+          makeItem("Kill 3 flying birds", 1, ["kill 3 flying birds.", "sharpshooter 1"]),
+          makeItem("Kill 2 different animal species in the same Dead Eye use", 2, ["2 animal species dead eye", "sharpshooter 2"]),
+          makeItem("Kill 5 flying birds from a moving train", 2, ["5 flying birds train", "sharpshooter 3"]),
+          makeItem("Kill someone from at least 80 feet away with a tomahawk", 3, ["80 feet tomahawk", "sharpshooter 4"]),
+          makeItem("Kill 6 animals without switching or reloading your weapon", 3, ["6 animals without reloading", "sharpshooter 5"]),
+          makeItem("Kill someone at least 660 feet away with a long-scoped rifle", 3, ["660 feet rifle", "sharpshooter 6"]),
+          makeItem("Get 7 headshots in a row", 3, ["7 headshots in a row", "sharpshooter 7"]),
+          makeItem("Disarm 3 enemies without reloading or switching your weapon", 4, ["disarm 3 enemies", "sharpshooter 8"]),
+          makeItem("Shoot 3 people's hats off in the same Dead Eye use", 4, ["3 hats off dead eye", "shoot 3 hats", "sharpshooter 9"]),
+          makeItem("Kill 3 flying birds with 3 consecutive long-scoped rifle shots", 5, ["3 flying birds consecutive rifle", "sharpshooter 10"])
+        ],
+        "Survivalist": [
+          makeItem("Catch 3 Bluegill", 1, ["catch 3 bluegill.", "survivalist 1"]),
+          makeItem("Hand 5 animals into camp or to the Trapper", 1, ["hand 5 animals camp trapper", "survivalist 2"]),
+          makeItem("Hunt 5 animals using the Varmint Rifle", 2, ["5 animals varmint rifle", "survivalist 3"]),
+          makeItem("Craft five different arrow types", 2, ["craft 5 arrow types", "survivalist 4"]),
+          makeItem("Catch fish in two specified locations", 3, ["catch fish two locations", "survivalist 5"]),
+          makeItem("Complete a wildlife scavenging challenge", 3, ["wildlife scavenging challenge", "survivalist 6"]),
+          makeItem("Complete a small-game hunting challenge", 3, ["small game hunting challenge", "survivalist 7"]),
+          makeItem("Craft four special throwable items", 4, ["craft 4 special throwables", "survivalist 8"]),
+          makeItem("Catch a fish weighing at least 19 lbs", 4, ["19 lb fish", "fish 19 lbs", "survivalist 9"]),
+          makeItem("Catch one of each type of fish", 5, ["one of each fish", "all types of fish", "survivalist 10"])
+        ],
+        "Weapons Expert": [
+          makeItem("Kill 3 enemies with a knife", 1, ["kill 3 enemies knife", "weapons expert 1"]),
+          makeItem("Kill 3 enemies in 10 seconds using only throwing knives", 2, ["3 enemies 10 seconds throwing knives", "weapons expert 2"]),
+          makeItem("Kill 3 birds of prey using only a tomahawk", 3, ["3 birds of prey tomahawk", "weapons expert 3"]),
+          makeItem("Kill 10 enemies with a shotgun using crafted ammunition", 3, ["10 enemies shotgun crafted ammo", "weapons expert 4"]),
+          makeItem("Kill 5 mounted enemies using one throwing knife each", 3, ["5 mounted enemies throwing knife", "weapons expert 5"]),
+          makeItem("Kill 4 enemies with a single stick of dynamite", 3, ["4 enemies single dynamite", "weapons expert 6"]),
+          makeItem("Kill 4 enemies in a single Dead Eye use using throwing knives", 4, ["4 enemies dead eye throwing knives", "weapons expert 7"]),
+          makeItem("Kill 15 enemies with a long-barrelled sidearm", 4, ["15 enemies long barrelled sidearm", "weapons expert 8"]),
+          makeItem("Kill 9 enemies from behind using a bow", 4, ["9 enemies from behind bow", "weapons expert 9"]),
+          makeItem("Kill a grizzly bear without taking damage, using only throwing knives", 5, ["grizzly bear throwing knives", "weapons expert 10"])
+        ]
+      };
+      const CHALLENGE_TYPES = Object.keys(CHALLENGE_POOLS);
+
       const KRILLION_PROMPTS = [
         { id: "q_settlements", category: "Towns & Stations", question: "Name a town, settlement, or train station", poolKey: "settlements", campfireFact: "Pleasance sits northeast of Rhodes in Lemoyne with boarded-up buildings and a grim painted message on its church." },
         { id: "q_waters", category: "Bodies of Water", question: "Name a body of water (lake, river, creek, pond, or waterfall)", poolKey: "waters", campfireFact: "Owanjila was formed after a dam was built across the upper river west of Strawberry." },
@@ -1273,7 +1407,9 @@ makeItem("Ancient Tomahawk", 4),
         { id: "q_herbs", category: "Herbs & Orchids", question: "Name an herb, berry, mushroom, or orchid", poolKey: "herbs", campfireFact: "Ginseng and yarrow are staples for health tonics and campfire cooking across the frontier." },
         { id: "q_weapons", category: "Weapons", question: "Name a weapon you can pick up, buy, or craft", poolKey: "weapons", campfireFact: "Cleaning firearms with gun oil keeps their accuracy, reload speed, and damage bar from degrading." },
         { id: "q_valuables", category: "Valuables & Trinkets", question: "Name a Fence item, valuable, or Trinket/Talisman", poolKey: "valuables", campfireFact: "Trinkets and Talismans grant passive bonuses automatically once crafted at a Fence." },
-        { id: "q_strangers", category: "Stranger Missions", question: "Name a Stranger mission strand or side quest", poolKey: "strangers", campfireFact: "Stranger strands often unlock across multiple chapters as you explore new towns and regions." }
+        { id: "q_strangers", category: "Stranger Missions", question: "Name a Stranger mission strand or side quest", poolKey: "strangers", campfireFact: "Stranger strands often unlock across multiple chapters as you explore new towns and regions." },
+        { id: "q_fish", category: "Fish", question: "Name a fish species or Legendary Fish", poolKey: "fish", campfireFact: "Legendary Fish require Special Spinners, Special Lake Lures, or Special River Lures from Jeremy Gill's mail quests." },
+        { id: "q_challenge_pair", category: "Challenges", question: "Name a challenge", isChallengePair: true, campfireFact: "Completing all 90 challenges across the 9 categories unlocks the Legend of the East outfit." }
       ];
 
       function capGunslingersForPrompt(promptObj, items) {
@@ -1303,23 +1439,60 @@ makeItem("Ancient Tomahawk", 4),
         return cloned;
       }
 
-      function getResolvedKrillionPool(promptObj) {
-        const raw = K_POOLS[promptObj.poolKey] || [];
-        const capped = capGunslingersForPrompt(promptObj, raw);
-        const tiersPresent = new Set(capped.map((x) => x.tier));
-        const t5Count = capped.filter((x) => x.tier === 5).length;
-        if (capped.length < 25 || tiersPresent.size < 5 || t5Count < 1 || t5Count > 2) {
-          return capped;
-        }
-        return capped;
+      function computePromptRelativePool(promptObj, items) {
+        const cloned = items.map((it) => ({ ...it }));
+        if (!cloned.length) return cloned;
+
+        // Score each item relative to this specific prompt so rarities feel fair and less strict.
+        const promptKey = `${promptObj.id || "prompt"}:${promptObj.question || ""}`;
+        const runSeed = getCurrentRunSeed();
+        const scored = cloned.map((item, idx) => {
+          const itemSeed = hashSeed(`${promptKey}|${item.name}|${runSeed}`);
+          // Slight seeded jitter so daily Gunslingers rotate cleanly while preserving baseline tier intent.
+          const jitter = ((itemSeed % 1000) / 1000) * 0.45;
+          // Boost lower tiers gently (less strict overall)
+          const relaxedBase = item.tier <= 2 ? item.tier + 0.35 : item.tier;
+          const isElkInLegendaries = promptObj.poolKey === "legendaries" && normalizeGuess(item.name).includes("elk");
+          const adjusted = isElkInLegendaries ? Math.max(relaxedBase, 3.6) : relaxedBase;
+          return { idx, score: adjusted + jitter, origTier: item.tier };
+        });
+
+        scored.sort((a, b) => a.score - b.score);
+        const n = scored.length;
+        // Keep 1 or 2 daily Gunslingers (Tier 5) per prompt deterministically.
+        const t5Count = (hashSeed(`${promptKey}|t5|${runSeed}`) % 2 === 0) ? 1 : 2;
+
+        // Less strict distribution: fewer Tier 1 ("Street Urchin"), generous Tier 2–4.
+        const t1End = Math.max(1, Math.floor(n * 0.14));
+        const t2End = Math.max(t1End + 1, Math.floor(n * 0.36));
+        const t3End = Math.max(t2End + 1, Math.floor(n * 0.66));
+        const t4End = Math.max(t3End + 1, n - t5Count);
+
+        scored.forEach((entry, rank) => {
+          let newTier = 4;
+          if (rank < t1End) newTier = 1;
+          else if (rank < t2End) newTier = 2;
+          else if (rank < t3End) newTier = 3;
+          else if (rank < t4End) newTier = 4;
+          else newTier = 5;
+          cloned[entry.idx].tier = newTier;
+        });
+
+        return capGunslingersForPrompt(promptObj, cloned);
       }
 
-      const VALID_PROMPTS = KRILLION_PROMPTS.filter((p) => {
-        const pool = getResolvedKrillionPool(p);
-        const tiersPresent = new Set(pool.map((x) => x.tier));
-        const t5Count = pool.filter((x) => x.tier === 5).length;
-        return pool.length >= 25 && tiersPresent.size === 5 && t5Count >= 1 && t5Count <= 2;
-      });
+      function computePromptRarityScore(promptObj, pool) {
+        if (!pool || !pool.length) return 0;
+        const avgTier = pool.reduce((sum, it) => sum + (it.tier || 1), 0) / pool.length;
+        // Slightly smaller, more specialized pools feel rarer as questions.
+        const scarcityBonus = Math.max(0, 40 - pool.length) * 0.015;
+        return Number((avgTier + scarcityBonus).toFixed(4));
+      }
+
+      function getResolvedKrillionPool(promptObj) {
+        const raw = K_POOLS[promptObj.poolKey] || [];
+        return computePromptRelativePool(promptObj, raw);
+      }
 
       function hashSeed(str) {
         let h = 2166136261 >>> 0;
@@ -1386,12 +1559,10 @@ makeItem("Ancient Tomahawk", 4),
       function getItemCandidates(item) {
         const base = [item.name, ...(item.aliases || [])];
         const normName = normalizeGuess(item.name);
-        if (typeof CHARACTERS !== "undefined" && Array.isArray(CHARACTERS)) {
-          for (const c of CHARACTERS) {
-            const cNorm = normalizeGuess(c.name);
-            if (cNorm === normName || (c.aliases || []).map(normalizeGuess).includes(normName)) {
-              base.push(c.name, ...(c.aliases || []));
-            }
+        for (const c of CHARACTERS) {
+          const cNorm = normalizeGuess(c.name);
+          if (cNorm === normName || (c.aliases || []).map(normalizeGuess).includes(normName)) {
+            base.push(c.name, ...(c.aliases || []));
           }
         }
         return Array.from(new Set(base.map(normalizeGuess).filter(Boolean)));
@@ -1401,7 +1572,6 @@ makeItem("Ancient Tomahawk", 4),
         const norm = normalizeGuess(rawGuess);
         if (!norm) return null;
 
-        // 1. Exact match (including Outlaw aliases)
         for (const item of pool) {
           const candidates = getItemCandidates(item);
           if (candidates.includes(norm)) {
@@ -1409,7 +1579,6 @@ makeItem("Ancient Tomahawk", 4),
           }
         }
 
-        // 2. Obvious noun / single-word token match (e.g. "sisters" in "Three Sisters")
         if (norm.length >= 3 && !GENERIC_WORDS.has(norm)) {
           const guessTokens = norm.split(" ").filter((t) => t.length >= 3 && !GENERIC_WORDS.has(t));
           if (guessTokens.length > 0) {
@@ -1428,7 +1597,6 @@ makeItem("Ancient Tomahawk", 4),
           }
         }
 
-        // 3. Forgiving fuzzy match (returns suggestion for "Did you mean...?")
         let best = null;
         for (const item of pool) {
           const candidates = getItemCandidates(item);
@@ -1455,9 +1623,7 @@ makeItem("Ancient Tomahawk", 4),
         const segLengths = [];
         let totalLen = 0;
         for (let i = 1; i < waypoints.length; i++) {
-          const dx = waypoints[i].x - waypoints[i - 1].x;
-          const dy = waypoints[i].y - waypoints[i - 1].y;
-          const len = Math.hypot(dx, dy);
+          const len = Math.hypot(waypoints[i].x - waypoints[i - 1].x, waypoints[i].y - waypoints[i - 1].y);
           segLengths.push(len);
           totalLen += len;
         }
@@ -1550,7 +1716,13 @@ makeItem("Ancient Tomahawk", 4),
         return `
           <img class="trail-map-img" src="map.jpg" alt="Frontier Trail Map" onerror="this.style.display='none';" />
           <svg class="trail-svg-overlay" viewBox="0 0 100 100" preserveAspectRatio="none">
-            <rect x="0" y="0" width="100" height="100" fill="rgba(26, 18, 12, 0.35)" />
+            <defs>
+              <radialGradient id="frontierGlow" cx="50%" cy="45%" r="65%">
+                <stop offset="0%" stop-color="#3b2618" />
+                <stop offset="100%" stop-color="#140d09" />
+              </radialGradient>
+            </defs>
+            <rect x="0" y="0" width="100" height="100" fill="url(#frontierGlow)" opacity="0.88" />
             <path d="${basePath}" fill="none" stroke="rgba(244, 234, 216, 0.28)" stroke-width="0.95" stroke-dasharray="2.2 2.2" />
             ${segSvg}
             ${waypointDots}
@@ -1576,6 +1748,7 @@ makeItem("Ancient Tomahawk", 4),
         krillionDeadlineMs: 0,
         krillionRafId: null,
         krillionAnsweredCurrent: false,
+        krillionPendingSuggestion: null,
         trailAnimRafId: null,
         stats: {
           daysPlayed: 0,
@@ -1618,11 +1791,22 @@ makeItem("Ancient Tomahawk", 4),
       }
 
       function getCurrentRunSeed() {
+        if (typeof state === "undefined") {
+          return hashSeed(`daily-${getTodayUtcDateStr()}`);
+        }
         if (state.mode === "practice") {
           return hashSeed(`practice-${state.practiceSeed}`);
         }
         return hashSeed(`daily-${state.selectedDate}`);
       }
+
+      const VALID_PROMPTS = KRILLION_PROMPTS.filter((p) => {
+        if (p.isChallengePair) return CHALLENGE_TYPES.length >= 2;
+        const pool = getResolvedKrillionPool(p);
+        const tiersPresent = new Set(pool.map((x) => x.tier));
+        const t5Count = pool.filter((x) => x.tier === 5).length;
+        return pool.length >= 15 && tiersPresent.size === 5 && t5Count >= 1 && t5Count <= 2;
+      });
 
       function getOutlawTarget() {
         const rng = mulberry32(getCurrentRunSeed() ^ 0x9e3779b9);
@@ -1637,10 +1821,38 @@ makeItem("Ancient Tomahawk", 4),
           const j = Math.floor(rng() * (i + 1));
           [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
         }
-        return shuffled.slice(0, 7).map((p) => ({
-          ...p,
-          pool: getResolvedKrillionPool(p)
-        }));
+        const selected = shuffled.slice(0, 7).map((p) => {
+          if (p.isChallengePair) {
+            const typesShuffled = [...CHALLENGE_TYPES];
+            for (let i = typesShuffled.length - 1; i > 0; i--) {
+              const j = Math.floor(rng() * (i + 1));
+              [typesShuffled[i], typesShuffled[j]] = [typesShuffled[j], typesShuffled[i]];
+            }
+            const t1 = typesShuffled[0];
+            const t2 = typesShuffled[1];
+            const combined = [...CHALLENGE_POOLS[t1], ...CHALLENGE_POOLS[t2]];
+            const dynamicPrompt = {
+              ...p,
+              category: `${t1} or ${t2} Challenge`,
+              question: `Name a ${t1} or a ${t2} challenge`
+            };
+            const pool = computePromptRelativePool(dynamicPrompt, combined);
+            return {
+              ...dynamicPrompt,
+              pool,
+              questionRarityScore: computePromptRarityScore(dynamicPrompt, pool)
+            };
+          }
+          const pool = getResolvedKrillionPool(p);
+          return {
+            ...p,
+            pool,
+            questionRarityScore: computePromptRarityScore(p, pool)
+          };
+        });
+
+        // Sort the 7 actual questions themselves by rarity (rarest first), not by category.
+        return selected.sort((a, b) => b.questionRarityScore - a.questionRarityScore);
       }
 
       function getDailyCampfireFact(promptsSet) {
@@ -1663,6 +1875,7 @@ makeItem("Ancient Tomahawk", 4),
         state.krillionResults = [];
         state.krillionDeadlineMs = 0;
         state.krillionAnsweredCurrent = false;
+        state.krillionPendingSuggestion = null;
       }
 
       function switchStage(nextStage) {
@@ -1744,13 +1957,11 @@ makeItem("Ancient Tomahawk", 4),
         const alreadyGuessed = new Set(state.outlawGuesses.map((g) => g.name));
         const pool = CHARACTERS.filter((c) => !alreadyGuessed.has(c.name));
 
-        // 1. Strict normalized substring match across name and aliases
         let matches = pool.filter((c) => {
           const hay = [c.name, ...(c.aliases || [])].map(normalizeGuess);
           return hay.some((h) => h.includes(q));
         });
 
-        // 2. Tight typo fallback ONLY when q.length >= 4 and distance <= 2 against similar-length alias/name
         if (matches.length === 0 && q.length >= 4) {
           const scored = [];
           for (const c of pool) {
@@ -1865,7 +2076,7 @@ makeItem("Ancient Tomahawk", 4),
             banner.style.boxShadow = "0 0 26px rgba(69, 183, 125, 0.32)";
             banner.innerHTML = `
               <div style="display:flex; flex-direction:column; gap:10px;">
-                <div class="section-eyebrow" style="color:#79e5ae; letter-spacing:0.14em;">🎉 OUTLAW IDENTIFIED — YOU WIN!</div>
+                <div class="section-eyebrow" style="color:#79e5ae; letter-spacing:0.14em;">OUTLAW IDENTIFIED — YOU WIN!</div>
                 <div style="font-family:'Cinzel', Georgia, serif; font-size:clamp(1.35rem, 3vw, 1.75rem); font-weight:800; color:var(--gold-bright); line-height:1.2;">${target.name}</div>
                 <div style="display:flex; flex-wrap:wrap; gap:8px;">
                   <span class="clue-pill clue-match">Solved in ${state.outlawGuesses.length}/6 guesses</span>
@@ -1926,8 +2137,7 @@ makeItem("Ancient Tomahawk", 4),
         }
 
         function cellClass(a, b) {
-          if (a === b) return "clue-match";
-          return "clue-miss";
+          return a === b ? "clue-match" : "clue-miss";
         }
 
         tbody.innerHTML = [...state.outlawGuesses]
@@ -2033,12 +2243,26 @@ makeItem("Ancient Tomahawk", 4),
         const trimmed = String(rawText || "").trim();
 
         if (!trimmed) {
+          state.krillionPendingSuggestion = null;
           if (feedbackEl) feedbackEl.textContent = "Type an answer before submitting.";
+          return;
+        }
+
+        // If the player presses Enter/Submit again with the same text while a "Did you mean" prompt is showing, accept it.
+        if (
+          !forceAccept &&
+          state.krillionPendingSuggestion &&
+          normalizeGuess(trimmed) === state.krillionPendingSuggestion.rawNorm
+        ) {
+          const acceptedName = state.krillionPendingSuggestion.itemName;
+          state.krillionPendingSuggestion = null;
+          submitKrillionAnswer(acceptedName, true);
           return;
         }
 
         const matched = matchKrillionItem(trimmed, promptObj.pool);
         if (!matched) {
+          state.krillionPendingSuggestion = null;
           if (feedbackEl) {
             feedbackEl.textContent = `"${trimmed}" isn't on the list for this prompt — try again before time runs out!`;
           }
@@ -2046,6 +2270,10 @@ makeItem("Ancient Tomahawk", 4),
         }
 
         if (matched.autocorrected && !forceAccept) {
+          state.krillionPendingSuggestion = {
+            rawNorm: normalizeGuess(trimmed),
+            itemName: matched.item.name
+          };
           if (feedbackEl) {
             const safeName = matched.item.name.replace(/"/g, "&quot;");
             feedbackEl.innerHTML = `
@@ -2057,6 +2285,7 @@ makeItem("Ancient Tomahawk", 4),
             const btn = document.getElementById("confirmDidYouMeanBtn");
             if (btn) {
               btn.addEventListener("click", () => {
+                state.krillionPendingSuggestion = null;
                 submitKrillionAnswer(matched.item.name, true);
               });
             }
@@ -2064,6 +2293,7 @@ makeItem("Ancient Tomahawk", 4),
           return;
         }
 
+        state.krillionPendingSuggestion = null;
         cancelKrillionTimer();
         state.krillionAnsweredCurrent = true;
 
@@ -2187,12 +2417,13 @@ makeItem("Ancient Tomahawk", 4),
           const endPt = getPointAlongTrail(TRAIL_WAYPOINTS, totalMiles / TRAIL_MAX_DISTANCE);
           const fact = getDailyCampfireFact(promptsSet);
           const breakdownRows = state.krillionResults
-            .map((r, i) => ({ r, i }))
+            .map((r, i) => ({ r, i, qRarity: (promptsSet[i] && promptsSet[i].questionRarityScore) || 0 }))
             .sort((a, b) => {
+              // Sort breakdown by the question's own rarity score (rarest question first).
+              const qDiff = b.qRarity - a.qRarity;
+              if (qDiff !== 0) return qDiff;
               const tierDiff = (b.r.tier || 0) - (a.r.tier || 0);
               if (tierDiff !== 0) return tierDiff;
-              const ptsDiff = (b.r.points || 0) - (a.r.points || 0);
-              if (ptsDiff !== 0) return ptsDiff;
               return a.i - b.i;
             })
             .map(({ r, i }) => {
@@ -2372,9 +2603,25 @@ makeItem("Ancient Tomahawk", 4),
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(
             () => showToast("Bounty Report copied to clipboard."),
-            () => showToast("Could not copy automatically.")
+            () => fallbackCopyText(text)
           );
         } else {
+          fallbackCopyText(text);
+        }
+      }
+
+      function fallbackCopyText(text) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast("Bounty Report copied to clipboard.");
+        } catch (err) {
           showToast("Clipboard unavailable in this browser.");
         }
       }
@@ -2413,20 +2660,6 @@ makeItem("Ancient Tomahawk", 4),
         el.dataset.boundClick = "1";
         el.addEventListener("click", handler);
       }
-
-
-      window.__rdSwitchStage = function (st) { switchStage(st); };
-      window.__rdSetMode = function (m) { setMode(m); };
-      window.__rdStartKrillion = function () {
-        state.krillionStarted = true;
-        state.krillionIndex = 0;
-        state.krillionResults = [];
-        state.krillionAnsweredCurrent = false;
-        renderKrillionStage();
-        startQuestionTimer();
-        var inp = document.getElementById("krillionInput");
-        if (inp) inp.focus();
-      };
 
       let _initialized = false;
       function init() {
@@ -2546,7 +2779,6 @@ makeItem("Ancient Tomahawk", 4),
 
           bindClick("openHelpBtn", () => openModal("helpModal"));
 
-          // Delegated click handler for dynamic & static buttons/modals
           document.addEventListener("click", (e) => {
             const target = e.target;
             if (!target || !(target instanceof Element)) return;
@@ -2566,9 +2798,7 @@ makeItem("Ancient Tomahawk", 4),
 
             if (target.classList.contains("modal-backdrop")) {
               target.classList.remove("open");
-              return;
             }
-
           });
 
           updateCountdownClock();
