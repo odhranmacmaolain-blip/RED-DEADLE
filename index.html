@@ -573,9 +573,23 @@
     }
 
     @keyframes gunslingerPop {
-      0% { transform: scale(0.92); opacity: 0; filter: brightness(1.6); }
-      45% { transform: scale(1.03); opacity: 1; filter: brightness(1.25); }
+      0% { transform: scale(0.82); opacity: 0; filter: brightness(1.7); }
+      35% { transform: scale(1.1); opacity: 1; filter: brightness(1.3); }
+      60% { transform: scale(0.95); opacity: 1; filter: brightness(1.1); }
+      82% { transform: scale(1.04); opacity: 1; filter: brightness(1.05); }
       100% { transform: scale(1); opacity: 1; filter: brightness(1); }
+    }
+
+    @keyframes tierBounce {
+      0% { transform: scale(0.92); }
+      35% { transform: scale(1.09); }
+      60% { transform: scale(0.95); }
+      82% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
+
+    .tier-banner.tier-bounce {
+      animation: tierBounce 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     @keyframes gunslingerGlow {
@@ -600,6 +614,21 @@
     @keyframes rainbowHue {
       from { filter: hue-rotate(0deg); }
       to { filter: hue-rotate(360deg); }
+    }
+
+    @keyframes inputShake {
+      0%, 100% { transform: translateX(0); }
+      16% { transform: translateX(-8px); }
+      32% { transform: translateX(8px); }
+      48% { transform: translateX(-6px); }
+      64% { transform: translateX(6px); }
+      80% { transform: translateX(-3px); }
+    }
+
+    .text-input.input-shake {
+      animation: inputShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+      border-color: var(--danger);
+      box-shadow: 0 0 0 3px rgba(224, 82, 82, 0.22);
     }
 
     .tier-banner.rarity-reveal:not(.gunslinger-hit) {
@@ -852,6 +881,7 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" id="toggleSoundBtn" class="icon-btn" title="Toggle Sound" aria-pressed="true">🔊 Sound</button>
         <button type="button" id="openCalendarBtn" class="icon-btn" title="Pick Date">📅 <span id="activeDateLabel">Today</span></button>
         <button type="button" id="openStatsBtn" class="icon-btn" title="Stats">📊 Stats</button>
         <button type="button" id="openHelpBtn" class="icon-btn" title="How to Play">❓ Help</button>
@@ -885,7 +915,6 @@
       </div>
     </div>
 
-    <!-- STAGE 1: OUTLAW GUESS -->
     <section id="outlawStage" class="panel-card" aria-label="Outlaw Guess Stage">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
         <div>
@@ -930,10 +959,8 @@
       </div>
     </section>
 
-    <!-- STAGE 2 (DORMANT): GEOGUESSR -->
     <section id="geoStage" class="panel-card dormant-stage" aria-hidden="true"></section>
 
-    <!-- STAGE 3 (ACTIVE AS STAGE 2 TAB): KRILLION MODE -->
     <section id="krillionStage" class="panel-card stage-hidden" aria-label="Krillion Mode Stage">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
         <div>
@@ -991,11 +1018,8 @@
         </div>
 
         <div id="krillionFeedbackNote" class="muted-copy" style="margin-top:10px; min-height:20px;"></div>
-
         <div id="krillionResultCard" style="display:none;"></div>
-
         <div id="krillionCompleteCard" style="display:none;"></div>
-
         <div id="krillionQDots" class="q-dots"></div>
       </div>
     </section>
@@ -1010,7 +1034,6 @@
     </footer>
   </div>
 
-  <!-- MODALS -->
   <div id="calendarModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="calendarModalTitle">
     <div class="modal-card">
       <div class="modal-head">
@@ -1099,6 +1122,89 @@
       const DAY_MS = 86400000;
       const STORAGE_KEY = "reddeadle_v2_state";
 
+      let _audioCtx = null;
+      function getAudioContext() {
+        if (!_audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) _audioCtx = new Ctx();
+        }
+        if (_audioCtx && _audioCtx.state === "suspended") {
+          _audioCtx.resume().catch(() => {});
+        }
+        return _audioCtx;
+      }
+
+      function playTierStepPop(tier) {
+        if (!state.soundEnabled) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const freqs = { 1: 280, 2: 340, 3: 410, 4: 490, 5: 580 };
+        const base = freqs[tier] || 320;
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(base * 0.78, now);
+        osc.frequency.exponentialRampToValueAtTime(base, now + 0.045);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+
+      function playTierFinalSound(tier) {
+        if (!state.soundEnabled) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        if (tier === 5) {
+          // Special shimmering major-9th arpeggio chord for Gunslinger
+          const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+          notes.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const start = now + i * 0.055;
+            osc.type = i < 3 ? "triangle" : "sine";
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.linearRampToValueAtTime(0.12, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.72);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.76);
+          });
+          return;
+        }
+
+        // Similar two-note landing chime for Tiers 1–4, pitched up by rarity
+        const chords = {
+          1: [261.63, 329.63],
+          2: [329.63, 415.30],
+          3: [392.00, 493.88],
+          4: [440.00, 587.33]
+        };
+        const pair = chords[tier] || chords[1];
+        pair.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const start = now + i * 0.04;
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.12, start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.3);
+        });
+      }
+
       const KRILLION_TIERS = {
         1: { label: "Street Urchin", color: "#9ca3af", emoji: "⬜", points: 10 },
         2: { label: "Ranch Hand",    color: "#5eb8f0", emoji: "🟦", points: 30 },
@@ -1106,6 +1212,54 @@
         4: { label: "Outlaw",        color: "#a864e8", emoji: "🟪", points: 85 },
         5: { label: "Gunslinger",    color: "#d86bff", emoji: "🌈", points: 100 }
       };
+
+      // User-provided lore notes for Tier 5 (Gunslinger) answers; rendered in end-of-round accordions.
+      const GUNSLINGER_INFO = {
+        "Pleasance": "A ghost town that was abandoned after a massacre.",
+        "Ewing Basin": "An abandoned mining facility.",
+        "Mercer Station": "An unused train station in New Austin.",
+        "Brandywine Drop": "Go behind the waterfall to find a hidden treasure chest.",
+        "Deadboot Creek": "",
+        "Arroyo de la Vibora": "",
+        "Clawson's Rest": "Inside are the bodies of two young brothers (Glen and Eddie). A letter from their mother in the nightstand says she locked them in with a few days of supplies while going after men to recover stolen money, and never came back.",
+        "Hani's Bethel": "Contains two major easter eggs.",
+        "Bay Roan Ardennes": "Ridden by bounty hunters.",
+        "Few Spotted Appaloosa": "Can only be found in the wilderness.",
+        "Trelawny's Appaloosa": "Ridden by Trelawny.",
+        "Carolina Parakeet": "The Carolina parakeet was the only parrot species native to the eastern United States.",
+        "Scarlet Tanager": "Known as a robin with a sore throat.",
+        "Legendary Bullhead Catfish": "Most difficult to catch as it swims beside the Sisika Penitentiary.",
+        "Legendary Perch": "Diseased when caught.",
+        "Dragon's Mouth Orchid": "A cold weather mountain orchid.",
+        "Ghost Orchid": "Grows out of trees, rather than from the soil.",
+        "Viking Hatchet": "Only one can be found in the entire game.",
+        "Antler Knife": "Fans widely read this weapon as a nod to The Revenant.",
+        "Lowry's Revolver": "Originally appeared in GTA Online.",
+        "Raven Claw Talisman": "Permanently slows weapon degradation across all your guns by 20%.",
+        "Old Brass Compass": "Belongs to a time-traveller.",
+        "Legendary Muskie": "These fish have up to 700 teeth.",
+        "The Strange Man's Cabin": "Originally built around a cut serial killer concept.",
+        "Fundraiser": "",
+        "Polish": "Wróbel is the only Polish character in the game.",
+        "Traditional Chinese": "",
+        "Guyana": "",
+        "Suriname": "",
+        "Best Science Fiction or Fantasy PC/Console Game – Dragon Awards": "This award confused fans, as the game isn't usually described as being in this genre.",
+        "Iain Gray": "",
+        "Cal Balfour": "",
+        "Tom O'Driscoll": "",
+        "Tom Sinclair": "",
+        "Oakley Hall": "The game is heavily based on his novel, Warlock.",
+        "The Mabinogion": "",
+        "Samuel Chamberlain": "",
+        "E.W. Kemble": ""
+      };
+
+      function getGunslingerInfo(name) {
+        return Object.prototype.hasOwnProperty.call(GUNSLINGER_INFO, name)
+          ? GUNSLINGER_INFO[name]
+          : "";
+      }
 
       const CHARACTERS = [
         {"name": "Arthur Morgan", "role": "Enforcer", "affiliation": "Van der Linde Gang", "age": 36, "chapter": "Chapter 1", "weapon": "Cattleman Revolver", "gender": "Male", "aliases": ["arthur", "morgan", "tacitus kilgore", "black lung", "tb guy"]},
@@ -1182,637 +1336,489 @@
         {"name": "Charles Châtenay", "role": "Artist", "affiliation": "Independent", "age": 35, "chapter": "Chapter 4", "weapon": "None", "gender": "Male", "aliases": ["charles chatenay", "chatenay", "french artist", "painter"]}
       ];
 
-      function makeItem(name, tier, aliases = []) {
-        return { name, tier, aliases: aliases.map((a) => a.toLowerCase()) };
+      function makeItem(name, tier, aliases = [], rarityScore = null) {
+        return { name, tier, aliases: aliases.map((a) => a.toLowerCase()), rarityScore };
       }
 
       const K_POOLS = {
         settlements: [
-          makeItem("Valentine", 1), makeItem("Rhodes", 1), makeItem("Saint Denis", 1),
-          makeItem("Strawberry", 1), makeItem("Blackwater", 1), makeItem("Armadillo", 1),
-          makeItem("Tumbleweed", 1),
-          makeItem("Annesburg", 2), makeItem("Van Horn Trading Post", 2, ["van horn"]),
-          makeItem("Emerald Ranch", 2, ["emerald station"]), makeItem("Colter", 2), makeItem("Lagras", 2),
-          makeItem("Butcher Creek", 3), makeItem("Thieves Landing", 3),
-          makeItem("Wapiti Indian Reservation", 3, ["wapiti"]), makeItem("Wallace Station", 3),
-          makeItem("Riggs Station", 3), makeItem("Flatneck Station", 3),
-          makeItem("Cornwall Kerosene & Tar", 3, ["cornwall kerosene and tar"]),
-          makeItem("Benedict Point", 4), makeItem("Bacchus Station", 4),
-          makeItem("MacFarlane's Ranch", 4, ["macfarlanes ranch"]), makeItem("Braithwaite Manor", 4),
-          makeItem("Caliga Hall", 4), makeItem("Pronghorn Ranch", 4), makeItem("Manzanita Post", 4),
-          makeItem("Pleasance", 5), makeItem("Ewing Basin", 5),
-          makeItem("Fort Mercer", 3), makeItem("Fort Wallace", 3), makeItem("Fort Brennand", 4),
-          makeItem("Fort Riggs", 4), makeItem("Coot's Chapel", 4, ["coots chapel"]),
-          makeItem("Limpany", 4), makeItem("Gaptooth Breach", 4), makeItem("Twin Rocks", 4),
-          makeItem("Plainview", 4), makeItem("Mercer Station", 5), makeItem("Rathskeller Fork", 4)
+          makeItem("Valentine", 1), makeItem("Saint Denis", 1),
+          makeItem("Rhodes", 2), makeItem("Strawberry", 2), makeItem("Blackwater", 2), makeItem("Armadillo", 2), makeItem("Tumbleweed", 2),
+          makeItem("Annesburg", 3), makeItem("Van Horn Trading Post", 3, ["van horn"]), makeItem("Emerald Ranch", 3, ["emerald station"]),
+          makeItem("Colter", 3), makeItem("Lagras", 3), makeItem("Butcher Creek", 3), makeItem("Thieves Landing", 3),
+          makeItem("Wapiti Indian Reservation", 3, ["wapiti"]), makeItem("Braithwaite Manor", 3), makeItem("Pronghorn Ranch", 3),
+          makeItem("Caliga Hall", 4), makeItem("MacFarlane's Ranch", 4, ["macfarlanes ranch"]), makeItem("Flatneck Station", 4),
+          makeItem("Wallace Station", 4), makeItem("Riggs Station", 4), makeItem("Cornwall Kerosene & Tar", 4, ["cornwall kerosene and tar"]),
+          makeItem("Fort Wallace", 4), makeItem("Fort Mercer", 4), makeItem("Manzanita Post", 4), makeItem("Limpany", 4),
+          makeItem("Benedict Point", 4), makeItem("Bacchus Station", 4), makeItem("Fort Riggs", 4), makeItem("Fort Brennand", 4),
+          makeItem("Pleasance", 4), makeItem("Coot's Chapel", 4, ["coots chapel"]), makeItem("Gaptooth Breach", 4),
+          makeItem("Twin Rocks", 4), makeItem("Rathskeller Fork", 4), makeItem("Plainview", 4),
+          makeItem("Ewing Basin", 5), makeItem("Mercer Station", 5)
         ],
         waters: [
-          makeItem("Flat Iron Lake", 1), makeItem("Dakota River", 1), makeItem("Kamassa River", 1),
-          makeItem("Owanjila", 1), makeItem("Aurora Basin", 1), makeItem("Heartlands Overflow", 1),
-          makeItem("Cairn Lake", 2), makeItem("Elysian Pool", 2), makeItem("Barrow Lagoon", 2),
-          makeItem("Moonstone Pond", 2), makeItem("Bayou Nwa", 2), makeItem("San Luis River", 2),
-          makeItem("Upper Montana River", 3), makeItem("Little Creek River", 3),
-          makeItem("Dewberry Creek", 3), makeItem("Spider Gorge", 3), makeItem("O'Creagh's Run", 3, ["ocreaghs run"]),
-          makeItem("Hot Springs", 3), makeItem("Stillwater Creek", 3),
-          makeItem("Cattail Pond", 4), makeItem("Beartooth Beck", 4), makeItem("Hawks Eye Creek", 4),
-          makeItem("Whinyard Strait", 4), makeItem("Sea of Coronado", 4), makeItem("Ringneck Creek", 4),
-          makeItem("Brandydrop", 5), makeItem("Fierro Canyon", 5),
-          makeItem("Brandywine Drop", 3), makeItem("Cumberland Falls", 3), makeItem("Donner Falls", 4),
-          makeItem("Manteca Falls", 4), makeItem("Granite Pass", 4), makeItem("Calumet Ravine", 4),
-          makeItem("Lake Isabella", 2), makeItem("Lake Don Julio", 3), makeItem("Lower Montana River", 3),
-          makeItem("Lannahechee River", 2), makeItem("Mattock Pond", 4), makeItem("Southfield Flats", 4),
-          makeItem("Roanoke Ridge", 4), makeItem("Bahia de la Paz", 4), makeItem("Arroyo de la Vibora", 4)
+          makeItem("Flat Iron Lake", 1), makeItem("Dakota River", 1),
+          makeItem("Lake Isabella", 2), makeItem("Owanjila", 2), makeItem("Lannahechee River", 2), makeItem("Kamassa River", 2), makeItem("Bayou Nwa", 2),
+          makeItem("O'Creagh's Run", 3, ["ocreaghs run"]), makeItem("Brandywine Drop", 3, ["brandydrop"]), makeItem("Elysian Pool", 3),
+          makeItem("Heartlands Overflow", 3), makeItem("Upper Montana River", 3), makeItem("Lower Montana River", 3),
+          makeItem("San Luis River", 3), makeItem("Little Creek River", 3), makeItem("Cairn Lake", 3), makeItem("Barrow Lagoon", 3),
+          makeItem("Cumberland Falls", 3),
+          makeItem("Moonstone Pond", 4), makeItem("Aurora Basin", 4), makeItem("Lake Don Julio", 4), makeItem("Cattail Pond", 4),
+          makeItem("Dewberry Creek", 4), makeItem("Mattock Pond", 4), makeItem("Ringneck Creek", 4), makeItem("Stillwater Creek", 4),
+          makeItem("Donner Falls", 4), makeItem("Manteca Falls", 4), makeItem("Hot Springs", 4, ["cotorra springs"]),
+          makeItem("Spider Gorge", 4), makeItem("Beartooth Beck", 4), makeItem("Hawks Eye Creek", 4), makeItem("Whinyard Strait", 4),
+          makeItem("Sea of Coronado", 4), makeItem("Calumet Ravine", 4), makeItem("Quaker's Cove", 4, ["quakers cove"]),
+          makeItem("Bahia de la Paz", 4), makeItem("Granite Pass", 4), makeItem("Southfield Flats", 4), makeItem("Roanoke Ridge", 4),
+          makeItem("Deadboot Creek", 5), makeItem("Arroyo de la Vibora", 5)
         ],
         ranches: [
-          makeItem("Emerald Ranch", 1), makeItem("Braithwaite Manor", 1), makeItem("Caliga Hall", 1),
-          makeItem("Pronghorn Ranch", 1), makeItem("MacFarlane's Ranch", 1, ["macfarlanes ranch"]),
-          makeItem("Beecher's Hope", 1, ["beechers hope"]), makeItem("Downes Ranch", 1),
-          makeItem("Aberdeen Pig Farm", 2), makeItem("Hanging Dog Ranch", 2),
-          makeItem("Carmody Dell", 2), makeItem("Hill Haven Ranch", 2), makeItem("Larned Sod", 2),
-          makeItem("Painted Sky", 3), makeItem("Chez Porter", 3), makeItem("Guthrie Farm", 3),
-          makeItem("Mattock Pond", 3), makeItem("Lonnie's Shack", 3, ["lonnies shack"]),
-          makeItem("Watson's Cabin", 3, ["watsons cabin"]), makeItem("Catfish Jacksons", 3),
-          makeItem("Adamson's Rise", 4, ["adamsons rise"]), makeItem("Manzanita Post", 4),
-          makeItem("Rathskeller Fork", 4), makeItem("Ridgewood Farm", 4), makeItem("Beryl's Dream", 4, ["beryls dream"]),
-          makeItem("Clawson's Rest", 5, ["clawsons rest"]), makeItem("Hani's Bethel", 5, ["hanis bethel"]),
-          makeItem("Adler Ranch", 2, ["sadie's ranch", "adlers ranch"]), makeItem("Willard's Rest", 3, ["willards rest"]),
-          makeItem("The Loft", 3), makeItem("Vetter's Echo", 3, ["vetters echo"]),
-          makeItem("Compson's Stead", 4, ["compsons stead"]), makeItem("MacLean's House", 4, ["macleans house"]),
-          makeItem("Robard Farm", 4), makeItem("Chadwick Farm", 4), makeItem("Granger's Hoggery", 3, ["grangers hoggery"]),
-          makeItem("Osman Grove", 4), makeItem("Shepherd's Rise", 4, ["shepherds rise"]), makeItem("Firwood Rise", 4),
-          makeItem("Deer Cottage", 4), makeItem("Reed Cottage", 4), makeItem("Martha's Swain", 4, ["marthas swain"])
+          makeItem("Emerald Ranch", 1), makeItem("Beecher's Hope", 1, ["beechers hope"]),
+          makeItem("Braithwaite Manor", 2), makeItem("Caliga Hall", 2), makeItem("Pronghorn Ranch", 2),
+          makeItem("MacFarlane's Ranch", 2, ["macfarlanes ranch"]), makeItem("Downes Ranch", 2),
+          makeItem("Aberdeen Pig Farm", 3), makeItem("Hanging Dog Ranch", 3), makeItem("Adler Ranch", 3, ["sadie's ranch", "adlers ranch"]),
+          makeItem("Carmody Dell", 3), makeItem("Willard's Rest", 3, ["willards rest"]), makeItem("Hill Haven Ranch", 3),
+          makeItem("Watson's Cabin", 3, ["watsons cabin"]), makeItem("Catfish Jacksons", 3), makeItem("Painted Sky", 3), makeItem("Chez Porter", 3),
+          makeItem("Larned Sod", 4), makeItem("Guthrie Farm", 4), makeItem("Lonnie's Shack", 4, ["lonnies shack"]),
+          makeItem("Granger's Hoggery", 4, ["grangers hoggery"]), makeItem("Manzanita Post", 4), makeItem("The Loft", 4),
+          makeItem("Vetter's Echo", 4, ["vetters echo"]), makeItem("Mattock Pond", 4), makeItem("Compson's Stead", 4, ["compsons stead"]),
+          makeItem("Rathskeller Fork", 4), makeItem("Ridgewood Farm", 4), makeItem("MacLean's House", 4, ["macleans house"]),
+          makeItem("Chadwick Farm", 4), makeItem("Robard Farm", 4), makeItem("Adamson's Rise", 4, ["adamsons rise"]),
+          makeItem("Beryl's Dream", 4, ["beryls dream"]), makeItem("Osman Grove", 4), makeItem("Shepherd's Rise", 4, ["shepherds rise"]),
+          makeItem("Firwood Rise", 4), makeItem("Deer Cottage", 4), makeItem("Reed Cottage", 4), makeItem("Martha's Swain", 4, ["marthas swain"]),
+          makeItem("Clawson's Rest", 5, ["clawsons rest"]), makeItem("Hani's Bethel", 5, ["hanis bethel"])
         ],
         horses: [
-          makeItem("Arabian", 1), makeItem("Shire", 1), makeItem("Morgan", 1),
-          makeItem("Tennessee Walker", 1), makeItem("American Standardbred", 1),
-          makeItem("Mustang", 1), makeItem("Kentucky Saddler", 1),
-          makeItem("Missouri Fox Trotter", 2), makeItem("Turkoman", 2), makeItem("Appaloosa", 2),
-          makeItem("Hungarian Halfbred", 2), makeItem("Dutch Warmblood", 2),
-          makeItem("Andalusian", 3), makeItem("Ardennes", 3), makeItem("Nokota", 3),
-          makeItem("American Paint", 3), makeItem("Buell", 3), makeItem("Rachel", 3),
-          makeItem("The Count", 4, ["count"]), makeItem("Boadicea", 4), makeItem("Taima", 4),
-          makeItem("Old Boy", 4), makeItem("Brindle Thoroughbred", 4), makeItem("Perlino Andalusian", 4),
-          makeItem("Bay Roan Ardennes", 5), makeItem("Few Spotted Appaloosa", 5),
-          makeItem("Thoroughbred", 2), makeItem("Belgian Draft", 2), makeItem("Suffolk Punch", 3),
-          makeItem("Criollo", 3), makeItem("Breton", 3), makeItem("Kladruber", 3),
-          makeItem("Norfolk Roadster", 3), makeItem("Gypsy Cob", 3), makeItem("Silver Dollar", 4),
-          makeItem("Bob", 4), makeItem("Brown Jack", 4), makeItem("Boaz", 4), makeItem("Baylock", 4),
-          makeItem("Maggie", 4), makeItem("Nell II", 4), makeItem("Nell IV", 4), makeItem("Ennis", 4),
-          makeItem("Branwen", 4), makeItem("Gwydion", 4), makeItem("Trelawny's Appaloosa", 5)
+          makeItem("Arabian", 1), makeItem("Shire", 1),
+          makeItem("Morgan", 2), makeItem("Kentucky Saddler", 2), makeItem("Tennessee Walker", 2),
+          makeItem("Missouri Fox Trotter", 2), makeItem("Turkoman", 2), makeItem("Mustang", 2),
+          makeItem("Thoroughbred", 3), makeItem("American Standardbred", 3), makeItem("Appaloosa", 3),
+          makeItem("Ardennes", 3), makeItem("Andalusian", 3), makeItem("Hungarian Halfbred", 3),
+          makeItem("Dutch Warmblood", 3), makeItem("American Paint", 3), makeItem("Nokota", 3),
+          makeItem("Buell", 3), makeItem("Rachel", 3), makeItem("The Count", 3, ["count"]),
+          makeItem("Belgian Draft", 4), makeItem("Suffolk Punch", 4), makeItem("Criollo", 4), makeItem("Breton", 4),
+          makeItem("Kladruber", 4), makeItem("Norfolk Roadster", 4), makeItem("Gypsy Cob", 4), makeItem("Baylock", 4),
+          makeItem("Silver Dollar", 4), makeItem("Boadicea", 4), makeItem("Taima", 4), makeItem("Old Boy", 4),
+          makeItem("Brindle Thoroughbred", 4), makeItem("Perlino Andalusian", 4), makeItem("Bay Roan Ardennes", 4),
+          makeItem("Bob", 4), makeItem("Brown Jack", 4), makeItem("Boaz", 4), makeItem("Maggie", 4),
+          makeItem("Nell II", 4), makeItem("Nell IV", 4), makeItem("Ennis", 4), makeItem("Branwen", 4), makeItem("Gwydion", 4),
+          makeItem("Few Spotted Appaloosa", 5), makeItem("Trelawny's Appaloosa", 5)
         ],
         birds: [
-          makeItem("Bald Eagle", 1), makeItem("Wild Turkey", 1), makeItem("Mallard Duck", 1),
-          makeItem("American Robin", 1), makeItem("Blue Jay", 1), makeItem("Northern Cardinal", 1),
-          makeItem("Canada Goose", 1),
-          makeItem("Red-Tailed Hawk", 2, ["red tailed hawk"]), makeItem("Great Blue Heron", 2),
-          makeItem("Ring-Necked Pheasant", 2, ["ring necked pheasant"]), makeItem("Crow", 2),
-          makeItem("Western Raven", 2), makeItem("Songbird", 2),
-          makeItem("Osprey", 3), makeItem("Peregrine Falcon", 3), makeItem("Whooping Crane", 3),
-          makeItem("Roseate Spoonbill", 3), makeItem("Cormorant", 3), makeItem("Pelican", 3),
-          makeItem("California Condor", 4), makeItem("Ferruginous Hawk", 4),
-          makeItem("Greater Prairie Chicken", 4), makeItem("Woodpecker", 4),
-          makeItem("Oriole", 4), makeItem("Cedar Waxwing", 4),
-          makeItem("Carolina Parakeet", 5), makeItem("Scarlet Tanager", 5),
-          makeItem("Golden Eagle", 2), makeItem("Rough-Legged Hawk", 3, ["rough legged hawk"]),
-          makeItem("Great Horned Owl", 2), makeItem("Coastal Horned Owl", 3),
-          makeItem("Californian Horned Owl", 3), makeItem("Snowy Egret", 3),
-          makeItem("Little Egret", 3), makeItem("Reddish Egret", 3),
-          makeItem("Double-Crested Cormorant", 3), makeItem("Neotropic Cormorant", 3),
-          makeItem("American White Pelican", 3), makeItem("Brown Pelican", 3),
-          makeItem("Herring Gull", 3), makeItem("Laughing Gull", 3), makeItem("Ring-Billed Gull", 3),
-          makeItem("Red-Footed Booby", 4), makeItem("Blue-and-Yellow Macaw", 4),
-          makeItem("Great Green Macaw", 4), makeItem("Scarlet Macaw", 4),
-          makeItem("Band-Tailed Pigeon", 3), makeItem("Rock Pigeon", 3),
-          makeItem("Chicken", 1), makeItem("Rooster", 2), makeItem("Dominique Chicken", 3),
-          makeItem("Java Chicken", 3), makeItem("Leghorn Chicken", 3), makeItem("Chinese Ring-Necked Pheasant", 3),
-          makeItem("Pileated Woodpecker", 3), makeItem("Red-Bellied Woodpecker", 3),
-          makeItem("Baltimore Oriole", 4), makeItem("Hooded Oriole", 4),
-          makeItem("Western Tanager", 4), makeItem("Blue-Winged Teal", 4),
-          makeItem("Eastern Wild Turkey", 2), makeItem("Rio Grande Wild Turkey", 3),
-          makeItem("California Quail", 3), makeItem("Sandhill Crane", 3), makeItem("Black-Crowned Night-Heron", 4)
+          makeItem("Bald Eagle", 1), makeItem("Wild Turkey", 1), makeItem("Chicken", 1),
+          makeItem("Mallard Duck", 2), makeItem("Crow", 2), makeItem("Western Raven", 2), makeItem("Canada Goose", 2),
+          makeItem("Rooster", 2), makeItem("Blue Jay", 2), makeItem("Northern Cardinal", 2), makeItem("American Robin", 2),
+          makeItem("Red-Tailed Hawk", 3, ["red tailed hawk"]), makeItem("Golden Eagle", 3), makeItem("Great Horned Owl", 3),
+          makeItem("Great Blue Heron", 3), makeItem("Ring-Necked Pheasant", 3, ["ring necked pheasant"]),
+          makeItem("Woodpecker", 3), makeItem("Pelican", 3), makeItem("Osprey", 3), makeItem("Peregrine Falcon", 3),
+          makeItem("Eastern Wild Turkey", 3), makeItem("Rio Grande Wild Turkey", 3), makeItem("Snowy Egret", 3),
+          makeItem("Roseate Spoonbill", 3), makeItem("Rock Pigeon", 3), makeItem("Songbird", 3), makeItem("Herring Gull", 3),
+          makeItem("Whooping Crane", 4), makeItem("Sandhill Crane", 4), makeItem("Cormorant", 4), makeItem("California Condor", 4),
+          makeItem("Ferruginous Hawk", 4), makeItem("Rough-Legged Hawk", 4, ["rough legged hawk"]),
+          makeItem("Coastal Horned Owl", 4), makeItem("Californian Horned Owl", 4), makeItem("Little Egret", 4),
+          makeItem("Reddish Egret", 4), makeItem("Double-Crested Cormorant", 4), makeItem("Neotropic Cormorant", 4),
+          makeItem("American White Pelican", 4), makeItem("Brown Pelican", 4), makeItem("Laughing Gull", 4),
+          makeItem("Ring-Billed Gull", 4), makeItem("Band-Tailed Pigeon", 4), makeItem("California Quail", 4),
+          makeItem("Greater Prairie Chicken", 4), makeItem("Oriole", 4), makeItem("Baltimore Oriole", 4),
+          makeItem("Hooded Oriole", 4), makeItem("Cedar Waxwing", 4), makeItem("Western Tanager", 4),
+          makeItem("Pileated Woodpecker", 4), makeItem("Red-Bellied Woodpecker", 4), makeItem("Blue-Winged Teal", 4),
+          makeItem("Black-Crowned Night-Heron", 4), makeItem("Dominique Chicken", 4), makeItem("Java Chicken", 4),
+          makeItem("Leghorn Chicken", 4), makeItem("Chinese Ring-Necked Pheasant", 4), makeItem("Red-Footed Booby", 4),
+          makeItem("Blue-and-Yellow Macaw", 4), makeItem("Great Green Macaw", 4), makeItem("Scarlet Macaw", 4),
+          makeItem("Carolina Parakeet", 5), makeItem("Scarlet Tanager", 5)
         ],
         legendaries: [
           makeItem("Legendary Grizzly Bear", 1, ["legendary bharati grizzly bear", "bharati grizzly bear"]),
-          makeItem("Legendary White Bison", 1), makeItem("Legendary Buck", 1),
-          makeItem("Legendary Wolf", 1), makeItem("Legendary Boar", 1), makeItem("Legendary Cougar", 1),
-          makeItem("Legendary Bullgator", 2), makeItem("Legendary Moose", 2),
-          makeItem("Legendary Elk", 3), makeItem("Legendary Ram", 2), makeItem("Legendary Beaver", 2),
-          makeItem("Legendary Fox", 3), makeItem("Legendary Coyote", 3), makeItem("Legendary Pronghorn", 3),
-          makeItem("Legendary Giaguaro Panther", 3, ["legendary panther"]),
-          makeItem("Legendary Tatanka Bison", 4), makeItem("Legendary Bluegill", 4),
-          makeItem("Legendary Largemouth Bass", 4), makeItem("Legendary Steelhead Trout", 4),
-          makeItem("Legendary Northern Pike", 4), makeItem("Legendary Longnose Gar", 4),
-          makeItem("Legendary Lake Sturgeon", 4), makeItem("Legendary Smallmouth Bass", 4),
-          makeItem("Legendary Sockeye Salmon", 4), makeItem("Legendary Rock Bass", 4),
-          makeItem("Legendary Bullhead Catfish", 5), makeItem("Legendary Perch", 5),
-          makeItem("Legendary Chain Pickerel", 4, ["chain pickerel"]),
-          makeItem("Legendary Channel Catfish", 4, ["channel catfish"]),
-          makeItem("Legendary Muskie", 4, ["muskie"]),
-          makeItem("Legendary Redfin Pickerel", 4, ["redfin pickerel"])
+          makeItem("Legendary Buck", 1),
+          makeItem("Legendary White Bison", 2), makeItem("Legendary Bullgator", 2),
+          makeItem("Legendary Giaguaro Panther", 2, ["legendary panther"]), makeItem("Legendary Wolf", 2),
+          makeItem("Legendary Boar", 3), makeItem("Legendary Moose", 3), makeItem("Legendary Elk", 3),
+          makeItem("Legendary Ram", 3), makeItem("Legendary Beaver", 3), makeItem("Legendary Fox", 3),
+          makeItem("Legendary Coyote", 3), makeItem("Legendary Pronghorn", 3),
+          makeItem("Legendary Cougar", 4), makeItem("Legendary Tatanka Bison", 4), makeItem("Legendary Bluegill", 4),
+          makeItem("Legendary Channel Catfish", 4, ["channel catfish"]), makeItem("Legendary Largemouth Bass", 4),
+          makeItem("Legendary Smallmouth Bass", 4), makeItem("Legendary Steelhead Trout", 4),
+          makeItem("Legendary Sockeye Salmon", 4), makeItem("Legendary Northern Pike", 4),
+          makeItem("Legendary Muskie", 4, ["muskie"]), makeItem("Legendary Longnose Gar", 4),
+          makeItem("Legendary Lake Sturgeon", 4), makeItem("Legendary Rock Bass", 4),
+          makeItem("Legendary Chain Pickerel", 4, ["chain pickerel"]), makeItem("Legendary Redfin Pickerel", 4, ["redfin pickerel"]),
+          makeItem("Legendary Bullhead Catfish", 5), makeItem("Legendary Perch", 5)
         ],
         herbs: [
-          makeItem("Yarrow", 1), makeItem("Indian Tobacco", 1), makeItem("Wild Mint", 1),
-          makeItem("American Ginseng", 1), makeItem("Alaskan Ginseng", 1), makeItem("Burdoch Root", 1, ["burdock root"]),
-          makeItem("Common Bulrush", 1),
-          makeItem("Wintergreen Berry", 2), makeItem("Evergreen Huckleberry", 2),
-          makeItem("Golden Currant", 2), makeItem("Black Currant", 2), makeItem("Creeping Thyme", 2),
-          makeItem("Oregano", 2),
-          makeItem("Chantereelles", 3, ["chanterelles"]), makeItem("Parasol Mushroom", 3),
-          makeItem("Rams Head", 3, ["ram's head"]), makeItem("Milkweed", 3),
-          makeItem("Prairie Poppy", 3), makeItem("Violet Snowdrop", 3),
-          makeItem("English Mace", 4), makeItem("Wild Feverfew", 4),
-          makeItem("Acuna's Star Orchid", 4, ["acunas star orchid"]), makeItem("Cigar Orchid", 4),
-          makeItem("Clamshell Orchid", 4), makeItem("Lady of the Night Orchid", 4),
-          makeItem("Dragon's Mouth Orchid", 5, ["dragons mouth orchid"]), makeItem("Ghost Orchid", 5),
-          makeItem("Bay Bolete", 3), makeItem("Black Berry", 2, ["blackberry"]),
-          makeItem("Red Raspberry", 2, ["raspberry"]), makeItem("Red Sage", 2),
-          makeItem("Hummingbird Sage", 3), makeItem("Desert Sage", 3),
-          makeItem("Oleander Sage", 2), makeItem("Wild Carrot", 1),
-          makeItem("Lady Slipper Orchid", 4), makeItem("Moccasin Flower Orchid", 4),
-          makeItem("Night Scented Orchid", 4), makeItem("Queen's Orchid", 4, ["queens orchid"]),
-          makeItem("Rat Tail Orchid", 4), makeItem("Sparrow's Egg Orchid", 4, ["sparrows egg orchid"]),
-          makeItem("Spider Orchid", 4)
+          makeItem("Yarrow", 1), makeItem("Wild Carrot", 1),
+          makeItem("Indian Tobacco", 2), makeItem("Wild Mint", 2), makeItem("American Ginseng", 2),
+          makeItem("Alaskan Ginseng", 2), makeItem("Burdock Root", 2, ["burdoch root"]),
+          makeItem("Oregano", 3), makeItem("Creeping Thyme", 3), makeItem("Common Bulrush", 3),
+          makeItem("Red Raspberry", 3, ["raspberry"]), makeItem("Blackberry", 3, ["black berry"]),
+          makeItem("Red Sage", 3), makeItem("Oleander Sage", 3), makeItem("Golden Currant", 3),
+          makeItem("Black Currant", 3), makeItem("Wintergreen Berry", 3), makeItem("Evergreen Huckleberry", 3),
+          makeItem("Milkweed", 4), makeItem("Prairie Poppy", 4), makeItem("Violet Snowdrop", 4),
+          makeItem("Desert Sage", 4), makeItem("Hummingbird Sage", 4), makeItem("English Mace", 4),
+          makeItem("Wild Feverfew", 4), makeItem("Bay Bolete", 4), makeItem("Chanterelles", 4, ["chantereelles"]),
+          makeItem("Parasol Mushroom", 4), makeItem("Ram's Head", 4, ["rams head"]),
+          makeItem("Lady of the Night Orchid", 4), makeItem("Lady Slipper Orchid", 4),
+          makeItem("Moccasin Flower Orchid", 4), makeItem("Night Scented Orchid", 4),
+          makeItem("Queen's Orchid", 4, ["queens orchid"]), makeItem("Rat Tail Orchid", 4),
+          makeItem("Sparrow's Egg Orchid", 4, ["sparrows egg orchid"]), makeItem("Spider Orchid", 4),
+          makeItem("Acuna's Star Orchid", 4, ["acunas star orchid"]), makeItem("Cigar Orchid", 4), makeItem("Clamshell Orchid", 4),
+          makeItem("Dragon's Mouth Orchid", 5, ["dragons mouth orchid"]), makeItem("Ghost Orchid", 5)
         ],
         weapons: [
-          makeItem("Cattleman Revolver", 1), makeItem("Lancaster Repeater", 1),
-          makeItem("Carbine Repeater", 1), makeItem("Pump-Action Shotgun", 1),
-          makeItem("Double-Barreled Shotgun", 1), makeItem("Varmint Rifle", 1),
-          makeItem("Hunting Knife", 1),
-          makeItem("Schofield Revolver", 2), makeItem("Double-Action Revolver", 2),
-          makeItem("Bolt-Action Rifle", 2), makeItem("Springfield Rifle", 2),
-          makeItem("Litchfield Repeater", 2), makeItem("Bow", 2),
-          makeItem("Semi-Auto Shotgun", 3), makeItem("Repeating Shotgun", 3),
-          makeItem("Rolling Block Rifle", 3), makeItem("Carcano Rifle", 3),
-          makeItem("Throwing Knife", 3), makeItem("Tomahawk", 3),
-          makeItem("Midnight's Pistol", 4, ["midnights pistol"]), makeItem("Otis Miller's Revolver", 4, ["otis millers revolver"]),
-          makeItem("Sawed-Off Shotgun", 4), makeItem("Fire Bottle", 4),
-          makeItem("Dynamite", 4), makeItem("Rare Rolling Block Rifle", 4),
-          makeItem("Viking Hatchet", 5), makeItem("Antler Knife", 5), makeItem("Volcanic Pistol", 2),
+          makeItem("Cattleman Revolver", 1), makeItem("Lancaster Repeater", 1), makeItem("Carbine Repeater", 1), makeItem("Lasso", 1, ["rope"]),
+          makeItem("Bow", 2), makeItem("Hunting Knife", 2), makeItem("Fists", 2, ["unarmed", "bare hands"]),
+          makeItem("Pump-Action Shotgun", 2), makeItem("Double-Barreled Shotgun", 2), makeItem("Sawed-Off Shotgun", 2),
+          makeItem("Varmint Rifle", 2), makeItem("Schofield Revolver", 2), makeItem("Bolt-Action Rifle", 2), makeItem("Dynamite", 2),
+          makeItem("Springfield Rifle", 3), makeItem("Litchfield Repeater", 3), makeItem("Double-Action Revolver", 3),
+          makeItem("Volcanic Pistol", 3), makeItem("Mauser Pistol", 3, ["mauser"]), makeItem("M1899 Pistol", 3, ["m1899"]),
           makeItem("Semi-Automatic Pistol", 3, ["semi auto pistol", "semiauto pistol", "semi automatic pistol"]),
-          makeItem("Mauser Pistol", 3, ["mauser"]),
-          makeItem("M1899 Pistol", 3, ["m1899"]),
-          makeItem("LeMat Revolver", 3, ["lemat"]),
-          makeItem("Navy Revolver", 4, ["navy"]),
+          makeItem("LeMat Revolver", 3, ["lemat"]), makeItem("Evans Repeater", 3, ["evans"]),
+          makeItem("Semi-Auto Shotgun", 3), makeItem("Repeating Shotgun", 3), makeItem("Rolling Block Rifle", 3),
+          makeItem("Carcano Rifle", 3), makeItem("Arrows", 3, ["arrow", "regular arrow", "regular arrows"]),
+          makeItem("Fire Bottle", 3), makeItem("Throwing Knife", 3), makeItem("Tomahawk", 3),
+          makeItem("Hatchet", 3), makeItem("Machete", 3), makeItem("Cleaver", 3),
+          makeItem("Navy Revolver", 4, ["navy"]), makeItem("Midnight's Pistol", 4, ["midnights pistol"]),
           makeItem("Flaco's Revolver", 4, ["flacos revolver", "flanco revolver", "flaco hernandez revolver"]),
           makeItem("Granger's Revolver", 4, ["grangers revolver", "emmet grangers revolver"]),
           makeItem("Calloway's Revolver", 4, ["calloways revolver", "jim boy calloways revolver"]),
-          makeItem("Micah's Revolver", 4, ["micahs revolver"]),
+          makeItem("Otis Miller's Revolver", 4, ["otis millers revolver"]), makeItem("Micah's Revolver", 4, ["micahs revolver"]),
           makeItem("John's Cattleman Revolver", 4, ["johns cattleman revolver", "john marstons revolver"]),
           makeItem("High Roller Double-Action Revolver", 4, ["high roller revolver", "high roller double action revolver"]),
           makeItem("Algernon's Revolver", 4, ["algernons revolver", "algernon wasps revolver"]),
-          makeItem("Lowry's Revolver", 5, ["lowrys revolver"]),
-          makeItem("Evans Repeater", 3, ["evans"]),
-          makeItem("Elephant Rifle", 4, ["elephant"]),
-          makeItem("Rare Shotgun", 4, ["hermits shotgun", "rare double barreled shotgun"]),
-          makeItem("Arrows", 1, ["arrow", "regular arrow", "regular arrows"]),
-          makeItem("Improved Arrows", 2, ["improved arrow"]),
-          makeItem("Small Game Arrows", 2, ["small game arrow"]),
-          makeItem("Poison Arrows", 3, ["poison arrow"]),
-          makeItem("Fire Arrows", 3, ["fire arrow"]),
+          makeItem("Rare Rolling Block Rifle", 4), makeItem("Rare Shotgun", 4, ["hermits shotgun", "rare double barreled shotgun"]),
+          makeItem("Elephant Rifle", 4, ["elephant"]), makeItem("Improved Bow", 4), makeItem("Reinforced Lasso", 4),
+          makeItem("Improved Arrows", 4, ["improved arrow"]), makeItem("Small Game Arrows", 4, ["small game arrow"]),
+          makeItem("Poison Arrows", 4, ["poison arrow"]), makeItem("Fire Arrows", 4, ["fire arrow"]),
           makeItem("Dynamite Arrows", 4, ["dynamite arrow", "explosive arrow", "explosive arrows"]),
-          makeItem("Fists", 1, ["unarmed", "bare hands"]),
-          makeItem("Hatchet", 2),
-          makeItem("Machete", 3),
-          makeItem("Cleaver", 3),
-          makeItem("Broken Pirate Sword", 4, ["pirate sword"]),
-          makeItem("John's Knife", 4, ["johns knife"]),
-          makeItem("Civil War Knife", 4),
-          makeItem("Jawbone Knife", 4),
-          makeItem("Wide-Blade Knife", 4, ["wide blade knife"]),
+          makeItem("Tracking Arrow", 4), makeItem("Volatile Dynamite", 4), makeItem("Volatile Fire Bottle", 4),
+          makeItem("Improved Throwing Knife", 4), makeItem("Poison Throwing Knife", 4), makeItem("Improved Tomahawk", 4),
+          makeItem("Homing Tomahawk", 4), makeItem("Ancient Tomahawk", 4), makeItem("Bolas", 4),
+          makeItem("Flammable Moonshine", 4), makeItem("Toxic Moonshine", 4),
+          makeItem("Broken Pirate Sword", 4, ["pirate sword"]), makeItem("Viking Hatchet", 4), makeItem("Stone Hatchet", 4),
+          makeItem("Hewing Hatchet", 4), makeItem("Hunter Hatchet", 4), makeItem("Rusted Hunter Hatchet", 4),
+          makeItem("Double Bit Hatchet", 4), makeItem("Rusted Double Bit Hatchet", 4), makeItem("John's Knife", 4, ["johns knife"]),
+          makeItem("Civil War Knife", 4), makeItem("Jawbone Knife", 4), makeItem("Wide-Blade Knife", 4, ["wide blade knife"]),
           makeItem("Ornate Dagger", 4, ["vampire dagger"]),
-          makeItem("Hewing Hatchet", 4),
-          makeItem("Stone Hatchet", 4),
-          makeItem("Hunter Hatchet", 4),
-          makeItem("Rusted Hunter Hatchet", 4),
-          makeItem("Double Bit Hatchet", 4),
-          makeItem("Rusted Double Bit Hatchet", 4),
-          makeItem("Lasso", 1, ["rope"]),
-          makeItem("Reinforced Lasso", 3),
-          makeItem("Volatile Fire Bottle", 3),
-          makeItem("Volatile Dynamite", 3),
-          makeItem("Improved Throwing Knife", 3),
-          makeItem("Poison Throwing Knife", 3),
-          makeItem("Improved Tomahawk", 3),
-          makeItem("Flammable Moonshine", 4),
-          makeItem("Toxic Moonshine", 4),
-          makeItem("Homing Tomahawk", 4),
-          makeItem("Ancient Tomahawk", 4),
-          makeItem("Improved Bow", 3),
-          makeItem("Tracking Arrow", 4),
-          makeItem("Bolas", 3)
+          makeItem("Antler Knife", 5), makeItem("Lowry's Revolver", 5, ["lowrys revolver"])
         ],
         valuables: [
-          makeItem("Gold Bar", 1), makeItem("Gold Nugget", 1), makeItem("Gold Ingot", 1),
-          makeItem("Pocket Watch", 1), makeItem("Wedding Ring", 1), makeItem("Belt Buckle", 1),
-          makeItem("Platinum Pocket Watch", 2), makeItem("Silver Earring", 2),
-          makeItem("Gold Earring", 2), makeItem("Silver Chain Necklace", 2),
-          makeItem("Gold Jointed Bracelet", 2), makeItem("Large Jewelry Bag", 2),
-          makeItem("Reutlinger Pocket Watch", 3), makeItem("Aged Pirate Rum", 3),
-          makeItem("Buck Antler Trinket", 3), makeItem("Beaver Tooth Trinket", 3),
-          makeItem("Cougar Fang Trinket", 3), makeItem("Wolf Heart Trinket", 3),
-          makeItem("Alligator Tooth Talisman", 4), makeItem("Bear Claw Talisman", 4),
-          makeItem("Bison Horn Talisman", 4), makeItem("Boar Tusk Talisman", 4),
-          makeItem("Eagle Talon Talisman", 4), makeItem("Iguana Scale Trinket", 4),
-          makeItem("Raven Claw Talisman", 5), makeItem("Old Brass Compass", 5),
-          makeItem("Gold Tooth", 2), makeItem("Platinum Band", 2), makeItem("Silver Buckle", 2),
-          makeItem("Gold Buckle", 2), makeItem("Platinum Chain Necklace", 3),
-          makeItem("Small Jewelry Bag", 2), makeItem("Silver Jointed Bracelet", 3),
-          makeItem("Lion's Paw Trinket", 4, ["lions paw trinket"]),
-          makeItem("Elk Antler Trinket", 3), makeItem("Fox Claw Trinket", 3),
-          makeItem("Coyote Fang Trinket", 3), makeItem("Moose Antler Trinket", 3),
-          makeItem("Panther's Eye Trinket", 4, ["panthers eye trinket"]),
-          makeItem("Pronghorn Horn Trinket", 4), makeItem("Ram Horn Trinket", 4),
-          makeItem("Cat Eye Trinket", 4), makeItem("Crow Beak Trinket", 4),
-          makeItem("Hawk Talon Trinket", 4), makeItem("Owl Feather Trinket", 4),
+          makeItem("Gold Bar", 1), makeItem("Pocket Watch", 1),
+          makeItem("Gold Nugget", 2), makeItem("Gold Ingot", 2), makeItem("Wedding Ring", 2),
+          makeItem("Belt Buckle", 2), makeItem("Large Jewelry Bag", 2), makeItem("Platinum Pocket Watch", 2),
+          makeItem("Small Jewelry Bag", 3), makeItem("Gold Earring", 3), makeItem("Silver Earring", 3),
+          makeItem("Gold Tooth", 3), makeItem("Silver Chain Necklace", 3), makeItem("Gold Jointed Bracelet", 3),
+          makeItem("Aged Pirate Rum", 3), makeItem("Buck Antler Trinket", 3), makeItem("Bear Claw Talisman", 3),
+          makeItem("Alligator Tooth Talisman", 3), makeItem("Bison Horn Talisman", 3), makeItem("Boar Tusk Talisman", 3),
+          makeItem("Reutlinger Pocket Watch", 4), makeItem("Platinum Band", 4), makeItem("Silver Buckle", 4),
+          makeItem("Gold Buckle", 4), makeItem("Platinum Chain Necklace", 4), makeItem("Silver Jointed Bracelet", 4),
+          makeItem("Emerald", 4), makeItem("Fertility Statue", 4), makeItem("Beaver Tooth Trinket", 4),
+          makeItem("Cougar Fang Trinket", 4), makeItem("Wolf Heart Trinket", 4), makeItem("Elk Antler Trinket", 4),
+          makeItem("Fox Claw Trinket", 4), makeItem("Coyote Fang Trinket", 4), makeItem("Moose Antler Trinket", 4),
+          makeItem("Panther's Eye Trinket", 4, ["panthers eye trinket"]), makeItem("Pronghorn Horn Trinket", 4),
+          makeItem("Ram Horn Trinket", 4), makeItem("Eagle Talon Talisman", 4), makeItem("Iguana Scale Trinket", 4),
+          makeItem("Lion's Paw Trinket", 4, ["lions paw trinket"]), makeItem("Cat Eye Trinket", 4),
+          makeItem("Crow Beak Trinket", 4), makeItem("Hawk Talon Trinket", 4), makeItem("Owl Feather Trinket", 4),
           makeItem("Shark Tooth Trinket", 4), makeItem("Turtle Shell Trinket", 4),
-          makeItem("Fertility Statue", 4), makeItem("Emerald", 4)
+          makeItem("Raven Claw Talisman", 5), makeItem("Old Brass Compass", 5)
         ],
         fish: [
-          makeItem("Bluegill", 1), makeItem("Largemouth Bass", 1), makeItem("Smallmouth Bass", 1),
-          makeItem("Rock Bass", 1), makeItem("Perch", 1), makeItem("Chain Pickerel", 1),
-          makeItem("Rainbow Trout", 2), makeItem("Steelhead Trout", 2), makeItem("Sockeye Salmon", 2),
-          makeItem("Northern Pike", 2), makeItem("Longnose Gar", 2), makeItem("Bullhead Catfish", 2),
-          makeItem("Channel Catfish", 3), makeItem("Lake Sturgeon", 3), makeItem("Muskie", 3),
-          makeItem("Redfin Pickerel", 3), makeItem("Legendary Bluegill", 3), makeItem("Legendary Rock Bass", 3),
-          makeItem("Legendary Largemouth Bass", 4), makeItem("Legendary Smallmouth Bass", 4),
-          makeItem("Legendary Steelhead Trout", 4), makeItem("Legendary Sockeye Salmon", 4),
-          makeItem("Legendary Northern Pike", 4), makeItem("Legendary Longnose Gar", 4),
-          makeItem("Legendary Lake Sturgeon", 4), makeItem("Legendary Chain Pickerel", 4),
-          makeItem("Legendary Channel Catfish", 4), makeItem("Legendary Redfin Pickerel", 4),
+          makeItem("Bluegill", 1), makeItem("Largemouth Bass", 1),
+          makeItem("Smallmouth Bass", 2), makeItem("Rainbow Trout", 2), makeItem("Sockeye Salmon", 2), makeItem("Perch", 2),
+          makeItem("Rock Bass", 3), makeItem("Steelhead Trout", 3), makeItem("Northern Pike", 3),
+          makeItem("Chain Pickerel", 3), makeItem("Channel Catfish", 3), makeItem("Lake Sturgeon", 3),
+          makeItem("Longnose Gar", 3), makeItem("Bullhead Catfish", 3),
+          makeItem("Muskie", 4), makeItem("Redfin Pickerel", 4), makeItem("Legendary Bluegill", 4),
+          makeItem("Legendary Channel Catfish", 4), makeItem("Legendary Largemouth Bass", 4),
+          makeItem("Legendary Smallmouth Bass", 4), makeItem("Legendary Steelhead Trout", 4),
+          makeItem("Legendary Sockeye Salmon", 4), makeItem("Legendary Northern Pike", 4),
+          makeItem("Legendary Longnose Gar", 4), makeItem("Legendary Lake Sturgeon", 4),
+          makeItem("Legendary Rock Bass", 4), makeItem("Legendary Chain Pickerel", 4), makeItem("Legendary Redfin Pickerel", 4),
           makeItem("Legendary Bullhead Catfish", 5), makeItem("Legendary Muskie", 5)
         ],
         strangers: [
           makeItem("The Noblest of Men, and a Woman", 1, ["gunslingers"]),
-          makeItem("Geology for Beginners", 1, ["francis sinclair"]),
-          makeItem("A Bright Bouncing Boy", 1, ["marko dragic"]),
-          makeItem("Duchesses and Other Animals", 1, ["algernon wasp"]),
-          makeItem("The Mercies of Knowledge", 1), makeItem("Arcadia for Amateurs", 1, ["albert mason"]),
-          makeItem("A Fisher of Fish", 1, ["jeremy gill"]),
+          makeItem("Money Lending and Other Sins", 1),
+          makeItem("Geology for Beginners", 2, ["francis sinclair"]),
+          makeItem("Duchesses and Other Animals", 2, ["algernon wasp"]),
+          makeItem("A Bright Bouncing Boy", 2, ["marko dragic"]),
+          makeItem("A Fisher of Fish", 2, ["jeremy gill"]),
           makeItem("A Test of Faith", 2, ["dinosaur bones", "deborah macguiness"]),
-          makeItem("Wisdom of the Elders", 2), makeItem("The Smell of the Grease Paint", 2, ["margaret"]),
-          makeItem("He's British, of Course", 2, ["hes british of course"]), makeItem("Idealism and Pragmatism for Beginners", 2),
-          makeItem("Funday", 2),
-          makeItem("Oh, Brother", 3, ["oh brother"]), makeItem("The Ties That Bind Us", 3),
-          makeItem("Money Lending and Other Sins", 3), makeItem("American Dreams", 3),
-          makeItem("The Veteran", 3, ["hamish"]), makeItem("No Good Deed", 3),
-          makeItem("The Widow", 4, ["charlotte balfour"]), makeItem("A Fine Night for It", 4),
-          makeItem("The Course of True Love", 4), makeItem("Do Not Seek Absolution", 4),
-          makeItem("Fatherhood and Other Dreams", 4), makeItem("Smoking and Other Hobbies", 4),
-          makeItem("Artie's Campfire Tales", 5), makeItem("The Strange Man's Cabin", 5),
-          makeItem("All That Glitters", 3), makeItem("The Iniquities of History", 3),
-          makeItem("A Better World, A New Friend", 3, ["hunting requests"]),
-          makeItem("The Artist's Way", 2, ["charles chatenay"]),
-          makeItem("Help a Brother Out", 2), makeItem("Brothers and Sisters, One and All", 2),
-          makeItem("Of Men and Angels", 3), makeItem("Good, Honest, Snake Oil", 3),
-          makeItem("The American Inferno, Burnt Out", 3, ["evelyn miller"]),
-          makeItem("A Strange Kindness", 4), makeItem("Fundraiser", 3)
+          makeItem("Arcadia for Amateurs", 3, ["albert mason"]),
+          makeItem("The Veteran", 3, ["hamish"]),
+          makeItem("The Smell of the Grease Paint", 3, ["margaret"]),
+          makeItem("He's British, of Course", 3, ["hes british of course"]),
+          makeItem("The Mercies of Knowledge", 3),
+          makeItem("The Artist's Way", 3, ["charles chatenay"]),
+          makeItem("American Dreams", 3),
+          makeItem("Do Not Seek Absolution", 3),
+          makeItem("The Course of True Love", 3),
+          makeItem("Idealism and Pragmatism for Beginners", 3),
+          makeItem("Oh, Brother", 4, ["oh brother"]),
+          makeItem("The Ties That Bind Us", 4),
+          makeItem("Wisdom of the Elders", 4),
+          makeItem("No Good Deed", 4),
+          makeItem("A Fine Night for It", 4),
+          makeItem("Fatherhood and Other Dreams", 4),
+          makeItem("Smoking and Other Hobbies", 4),
+          makeItem("Help a Brother Out", 4),
+          makeItem("Brothers and Sisters, One and All", 4),
+          makeItem("The Iniquities of History", 4),
+          makeItem("A Better World, A New Friend", 4, ["hunting requests"]),
+          makeItem("All That Glitters", 4),
+          makeItem("Good, Honest, Snake Oil", 4),
+          makeItem("The American Inferno, Burnt Out", 4, ["evelyn miller"]),
+          makeItem("Of Men and Angels", 4),
+          makeItem("A Strange Kindness", 4),
+          makeItem("The Widow", 4, ["charlotte balfour"]),
+          makeItem("Funday", 4),
+          makeItem("Artie's Campfire Tales", 4),
+          makeItem("The Strange Man's Cabin", 5),
+          makeItem("Fundraiser", 5)
         ],
         languages: [
           makeItem("English", 1),
-          makeItem("French", 1),
-          makeItem("Italian", 2),
-          makeItem("German", 1),
-          makeItem("Spanish (Spain)", 2, ["spanish", "spanish spain"]),
-          makeItem("Spanish (Latin America)", 3, ["spanish", "latin american spanish"]),
-          makeItem("Brazilian Portuguese", 2, ["portuguese", "brazilian"]),
-          makeItem("Japanese", 2),
-          makeItem("Korean", 3),
-          makeItem("Polish", 3),
-          makeItem("Russian", 2),
-          makeItem("Simplified Chinese", 4, ["chinese"]),
-          makeItem("Traditional Chinese", 5, ["chinese"])
+          makeItem("Spanish (Spain)", 2, ["spanish", "spanish spain"]), makeItem("French", 2),
+          makeItem("German", 3), makeItem("Italian", 3), makeItem("Russian", 3),
+          makeItem("Japanese", 4), makeItem("Brazilian Portuguese", 4, ["portuguese", "brazilian"]),
+          makeItem("Spanish (Latin America)", 4, ["spanish", "latin american spanish"]),
+          makeItem("Simplified Chinese", 4, ["chinese"]), makeItem("Korean", 4),
+          makeItem("Traditional Chinese", 5, ["chinese"]), makeItem("Polish", 5)
         ],
         unavailableCountries: [
-          makeItem("Argentina", 1),
-          makeItem("Armenia", 3),
-          makeItem("Azerbaijan", 3),
-          makeItem("Belarus", 2),
-          makeItem("Belize", 4),
-          makeItem("Bolivia", 3),
-          makeItem("Brazil", 1),
-          makeItem("Brunei", 4),
-          makeItem("Cambodia", 4),
-          makeItem("Chile", 2),
-          makeItem("Colombia", 2),
-          makeItem("Costa Rica", 3),
-          makeItem("Ecuador", 3),
-          makeItem("El Salvador", 4),
-          makeItem("Georgia", 3),
-          makeItem("Guatemala", 4),
-          makeItem("Guyana", 5),
-          makeItem("Honduras", 4),
-          makeItem("Hong Kong", 2),
-          makeItem("India", 1),
-          makeItem("Indonesia", 2),
-          makeItem("Kazakhstan", 3),
-          makeItem("Kyrgyzstan", 4),
-          makeItem("Laos", 4),
-          makeItem("Macau", 4, ["macao"]),
-          makeItem("Malaysia", 2),
-          makeItem("Mexico", 1),
-          makeItem("Moldova", 4),
-          makeItem("Nicaragua", 4),
-          makeItem("Panama", 3),
-          makeItem("Paraguay", 3),
-          makeItem("Peru", 2),
-          makeItem("Philippines", 2),
-          makeItem("Russia", 1),
-          makeItem("Singapore", 2),
-          makeItem("Sri Lanka", 4),
-          makeItem("Suriname", 5),
-          makeItem("Taiwan", 2),
-          makeItem("Tajikistan", 4),
-          makeItem("Thailand", 2),
-          makeItem("Turkey", 1, ["turkiye"]),
-          makeItem("Turkmenistan", 4),
-          makeItem("Ukraine", 2),
-          makeItem("Uruguay", 3),
-          makeItem("Uzbekistan", 4),
-          makeItem("Vietnam", 2, ["viet nam"])
+          makeItem("Russia", 1), makeItem("Brazil", 1),
+          makeItem("India", 2), makeItem("Mexico", 2), makeItem("Turkey", 2, ["turkiye"]),
+          makeItem("Argentina", 2), makeItem("Ukraine", 2), makeItem("Belarus", 2),
+          makeItem("Colombia", 3), makeItem("Chile", 3), makeItem("Peru", 3), makeItem("Hong Kong", 3),
+          makeItem("Taiwan", 3), makeItem("Singapore", 3), makeItem("Philippines", 3), makeItem("Thailand", 3),
+          makeItem("Indonesia", 3), makeItem("Vietnam", 3, ["viet nam"]), makeItem("Malaysia", 3), makeItem("Uruguay", 3),
+          makeItem("Ecuador", 4), makeItem("Bolivia", 4), makeItem("Paraguay", 4), makeItem("Costa Rica", 4),
+          makeItem("Panama", 4), makeItem("Guatemala", 4), makeItem("Honduras", 4), makeItem("El Salvador", 4),
+          makeItem("Nicaragua", 4), makeItem("Belize", 4), makeItem("Kazakhstan", 4), makeItem("Uzbekistan", 4),
+          makeItem("Georgia", 4), makeItem("Armenia", 4), makeItem("Azerbaijan", 4), makeItem("Moldova", 4),
+          makeItem("Sri Lanka", 4), makeItem("Cambodia", 4), makeItem("Laos", 4), makeItem("Brunei", 4),
+          makeItem("Macau", 4, ["macao"]), makeItem("Kyrgyzstan", 4), makeItem("Tajikistan", 4), makeItem("Turkmenistan", 4),
+          makeItem("Guyana", 5), makeItem("Suriname", 5)
         ],
         awards: [
-          makeItem("Critics' Choice Award – Golden Joystick Awards", 2, ["critics choice award", "critics' choice award", "critics choice"]),
           makeItem("Best Narrative – The Game Awards", 1, ["best narrative"]),
-          makeItem("Best Performance (Roger Clark) – The Game Awards", 1, ["best performance", "best performance roger clark", "roger clark"]),
-          makeItem("Best Score/Music – The Game Awards", 1, ["best score/music", "best score music", "best score", "best music"]),
+          makeItem("Best Performance (Roger Clark) – The Game Awards", 2, ["best performance", "best performance roger clark", "roger clark"]),
+          makeItem("Best Score/Music – The Game Awards", 2, ["best score/music", "best score music", "best score", "best music"]),
           makeItem("Best Audio Design – The Game Awards", 2, ["best audio design"]),
-          makeItem("Action/Adventure Game of the Year – Australian Games Awards", 3, ["action/adventure game of the year", "action adventure game of the year", "action adventure"]),
-          makeItem("Game of the Year – Australian Games Awards", 1, ["game of the year", "goty"]),
-          makeItem("Best Music Supervision in a Video Game – Guild of Music Supervisors Awards", 4, ["best music supervision in a video game", "best music supervision"]),
-          makeItem("Outstanding Technical Achievement – D.I.C.E. Awards", 3, ["outstanding technical achievement", "technical achievement"]),
-          makeItem("Game of the Year – IGN Australia Select Awards", 2, ["game of the year", "goty"]),
-          makeItem("Best Visual Design – IGN Australia Select Awards", 3, ["best visual design", "visual design"]),
-          makeItem("Best Audio Design – IGN Australia Select Awards", 3, ["best audio design", "audio design"]),
-          makeItem("Best Science Fiction or Fantasy PC/Console Game – Dragon Awards", 5, ["best science fiction or fantasy pc/console game", "best science fiction or fantasy game", "best sci fi or fantasy game", "best sci-fi or fantasy game"]),
+          makeItem("Game of the Year – Steam Awards", 2, ["game of the year", "goty"]),
+          makeItem("Critics' Choice Award – Golden Joystick Awards", 3, ["critics choice award", "critics' choice award", "critics choice"]),
+          makeItem("Outstanding Story-Rich Game – Steam Awards", 3, ["outstanding story-rich game", "outstanding story rich game", "story rich game", "story-rich game"]),
+          makeItem("Labor of Love Award – Steam Awards", 3, ["labor of love award", "labour of love award", "labor of love", "labour of love"]),
+          makeItem("Game of the Year – Australian Games Awards", 3, ["game of the year", "goty"]),
+          makeItem("Game of the Year – Titanium Awards", 3, ["game of the year", "goty"]),
+          makeItem("Game of the Year – Italian Video Game Awards", 3, ["game of the year", "goty"]),
+          makeItem("Game of the Year – IGN Australia Select Awards", 3, ["game of the year", "goty"]),
+          makeItem("Action/Adventure Game of the Year – Australian Games Awards", 4, ["action/adventure game of the year", "action adventure game of the year", "action adventure"]),
+          makeItem("Outstanding Technical Achievement – D.I.C.E. Awards", 4, ["outstanding technical achievement", "technical achievement"]),
+          makeItem("Best Visual Design – IGN Australia Select Awards", 4, ["best visual design", "visual design"]),
+          makeItem("Best Audio Design – IGN Australia Select Awards", 4, ["best audio design", "audio design"]),
+          makeItem("Best Art Direction – Italian Video Game Awards", 4, ["best art direction", "art direction"]),
+          makeItem("Best Audio – Italian Video Game Awards", 4, ["best audio"]),
+          makeItem("Best Game Design – Titanium Awards", 4, ["best game design", "game design"]),
+          makeItem("Best Original Soundtrack – Titanium Awards", 4, ["best original soundtrack", "original soundtrack"]),
           makeItem("Fan Favorite Fall Release – Gamers' Choice Awards", 4, ["fan favorite fall release", "fan favourite fall release", "fall release"]),
-          makeItem("Best Art Direction – Italian Video Game Awards", 3, ["best art direction", "art direction"]),
-          makeItem("Best Audio – Italian Video Game Awards", 3, ["best audio"]),
-          makeItem("Game of the Year – Italian Video Game Awards", 2, ["game of the year", "goty"]),
           makeItem("Global Award (Foreign Product) – Japan Game Awards", 4, ["global award", "global award foreign product", "foreign product"]),
           makeItem("Herman Melville Award for Best Writing – New York Game Awards", 4, ["herman melville award for best writing", "herman melville award", "best writing"]),
           makeItem("Statue of Liberty Award for Best World – New York Game Awards", 4, ["statue of liberty award for best world", "statue of liberty award", "best world"]),
-          makeItem("Game of the Year – Steam Awards", 1, ["game of the year", "goty"]),
-          makeItem("Outstanding Story-Rich Game – Steam Awards", 2, ["outstanding story-rich game", "outstanding story rich game", "story rich game", "story-rich game"]),
-          makeItem("Labor of Love Award – Steam Awards", 2, ["labor of love award", "labour of love award", "labor of love", "labour of love"]),
-          makeItem("Excellence in SFX – SXSW Gaming Awards", 4, ["excellence in sfx", "best sfx"]),
-          makeItem("Excellence in Technical Achievement – SXSW Gaming Awards", 4, ["excellence in technical achievement"]),
           makeItem("Trending Game of the Year – SXSW Gaming Awards", 4, ["trending game of the year", "trending game"]),
-          makeItem("Game of the Year – Titanium Awards", 2, ["game of the year", "goty"]),
-          makeItem("Best Game Design – Titanium Awards", 3, ["best game design", "game design"]),
-          makeItem("Best Original Soundtrack – Titanium Awards", 3, ["best original soundtrack", "original soundtrack"])
+          makeItem("Excellence in Technical Achievement – SXSW Gaming Awards", 4, ["excellence in technical achievement"]),
+          makeItem("Excellence in SFX – SXSW Gaming Awards", 4, ["excellence in sfx", "best sfx"]),
+          makeItem("Best Music Supervision in a Video Game – Guild of Music Supervisors Awards", 4, ["best music supervision in a video game", "best music supervision"]),
+          makeItem("Best Science Fiction or Fantasy PC/Console Game – Dragon Awards", 5, ["best science fiction or fantasy pc/console game", "best science fiction or fantasy game", "best sci fi or fantasy game", "best sci-fi or fantasy game"])
         ],
         charactersWithFamily: [
-          makeItem("John Marston", 1, ["john"]),
-          makeItem("Abigail Roberts", 1, ["abigail", "abigail marston"]),
-          makeItem("Jack Marston", 1, ["jack"]),
-          makeItem("Tavish Gray", 3, ["tavish"]),
-          makeItem("Leigh Gray", 2, ["sheriff gray", "sheriff leigh gray"]),
-          makeItem("Beau Gray", 2, ["beau"]),
-          makeItem("Iain Gray", 5, ["iain"]),
-          makeItem("Scott Gray", 4, ["scott"]),
-          makeItem("Jock Gray", 4, ["jock"]),
-          makeItem("Catherine Braithwaite", 2, ["catherine"]),
-          makeItem("Gertrude Braithwaite", 4, ["gertrude"]),
-          makeItem("Gareth Braithwaite", 4, ["gareth"]),
-          makeItem("Bartholomew Braithwaite", 4, ["bartholomew"]),
-          makeItem("Gerald Braithwaite", 4, ["gerald"]),
-          makeItem("Penelope Braithwaite", 2, ["penelope"]),
-          makeItem("Bonnie MacFarlane", 2, ["bonnie"]),
-          makeItem("Drew MacFarlane", 4, ["drew"]),
-          makeItem("Thomas Downes", 1, ["thomas", "downes"]),
-          makeItem("Edith Downes", 2, ["edith", "mrs downes", "mrs. downes"]),
-          makeItem("Archie Downes", 3, ["archie"]),
-          makeItem("David Geddes", 3, ["david"]),
-          makeItem("Mrs. Geddes", 4, ["mrs geddes"]),
-          makeItem("Angus Geddes", 4, ["angus"]),
-          makeItem("Duncan Geddes", 4, ["duncan"]),
-          makeItem("Mary Linton", 2, ["mary", "mary gillis"]),
-          makeItem("Jamie Gillis", 3, ["jamie"]),
-          makeItem("Mr. Gillis", 4, ["mr gillis"]),
-          makeItem("Sadie Adler", 1, ["sadie", "mrs adler", "mrs. adler"]),
-          makeItem("Jake Adler", 2, ["jake"]),
-          makeItem("Bray Aberdeen", 3, ["bray"]),
-          makeItem("Tammy Aberdeen", 3, ["tammy"]),
-          makeItem("Algie Davison", 4, ["algie"]),
-          makeItem("Nate Davison", 4, ["nate"]),
-          makeItem("Clay Davies", 3, ["clay"]),
-          makeItem("Clive Davies", 3, ["clive"]),
-          makeItem("Rains Fall", 1),
-          makeItem("Eagle Flies", 1),
-          makeItem("Colm O'Driscoll", 2, ["colm", "colm odriscoll"]),
-          makeItem("Tom O'Driscoll", 5, ["tom", "tom odriscoll"]),
-          makeItem("Arthur Morgan", 1, ["arthur"]),
-          makeItem("Eliza", 4),
-          makeItem("Isaac", 4),
-          makeItem("Charlotte Balfour", 3, ["charlotte"]),
-          makeItem("Cal Balfour", 5),
-          makeItem("Francis Sinclair", 3, ["francis"]),
-          makeItem("Tom Sinclair", 5),
-          makeItem("Josiah Trelawny", 3, ["trelawny"]),
-          makeItem("Mrs. Trelawny", 4, ["mrs trelawny"])
+          makeItem("John Marston", 1, ["john"]), makeItem("Jack Marston", 1, ["jack"]),
+          makeItem("Abigail Roberts", 2, ["abigail", "abigail marston"]), makeItem("Arthur Morgan", 2, ["arthur"]),
+          makeItem("Sadie Adler", 2, ["sadie", "mrs adler", "mrs. adler"]), makeItem("Rains Fall", 2),
+          makeItem("Eagle Flies", 2), makeItem("Colm O'Driscoll", 2, ["colm", "colm odriscoll"]),
+          makeItem("Thomas Downes", 3, ["thomas", "downes"]), makeItem("Edith Downes", 3, ["edith", "mrs downes", "mrs. downes"]),
+          makeItem("Archie Downes", 3, ["archie"]), makeItem("Catherine Braithwaite", 3, ["catherine"]),
+          makeItem("Penelope Braithwaite", 3, ["penelope"]), makeItem("Beau Gray", 3, ["beau"]),
+          makeItem("Leigh Gray", 3, ["sheriff gray", "sheriff leigh gray"]), makeItem("Tavish Gray", 3, ["tavish"]),
+          makeItem("Mary Linton", 3, ["mary", "mary gillis"]), makeItem("Bonnie MacFarlane", 3, ["bonnie"]),
+          makeItem("Jake Adler", 3, ["jake"]), makeItem("Josiah Trelawny", 3, ["trelawny"]),
+          makeItem("Francis Sinclair", 4, ["francis"]), makeItem("Charlotte Balfour", 4, ["charlotte"]),
+          makeItem("Bray Aberdeen", 4, ["bray"]), makeItem("Tammy Aberdeen", 4, ["tammy"]),
+          makeItem("Jamie Gillis", 4, ["jamie"]), makeItem("Mr. Gillis", 4, ["mr gillis"]),
+          makeItem("David Geddes", 4, ["david"]), makeItem("Mrs. Geddes", 4, ["mrs geddes"]),
+          makeItem("Angus Geddes", 4, ["angus"]), makeItem("Duncan Geddes", 4, ["duncan"]),
+          makeItem("Eliza", 4), makeItem("Isaac", 4), makeItem("Drew MacFarlane", 4, ["drew"]),
+          makeItem("Gertrude Braithwaite", 4, ["gertrude"]), makeItem("Gareth Braithwaite", 4, ["gareth"]),
+          makeItem("Bartholomew Braithwaite", 4, ["bartholomew"]), makeItem("Gerald Braithwaite", 4, ["gerald"]),
+          makeItem("Scott Gray", 4, ["scott"]), makeItem("Jock Gray", 4, ["jock"]),
+          makeItem("Algie Davison", 4, ["algie"]), makeItem("Nate Davison", 4, ["nate"]),
+          makeItem("Clay Davies", 4, ["clay"]), makeItem("Clive Davies", 4, ["clive"]),
+          makeItem("Mrs. Trelawny", 4, ["mrs trelawny"]), makeItem("Tom O'Driscoll", 4, ["tom", "tom odriscoll"]),
+          makeItem("Tom Sinclair", 4),
+          makeItem("Iain Gray", 5, ["iain"]), makeItem("Cal Balfour", 5)
         ],
         realLifeReferences: [
-          makeItem("Mark Twain", 1),
-          makeItem("Samuel Clemens", 3),
-          makeItem("Jesse James", 1),
-          makeItem("Frank James", 3),
-          makeItem("Butch Cassidy", 1),
-          makeItem("The Sundance Kid", 2, ["sundance kid"]),
-          makeItem("The Dalton Gang", 2, ["dalton gang"]),
-          makeItem("The Wild Bunch", 2, ["wild bunch"]),
           makeItem("The Pinkerton Detective Agency", 1, ["pinkerton detective agency", "pinkertons", "pinkerton"]),
-          makeItem("Andrew Carnegie", 3),
-          makeItem("J.P. Morgan", 2, ["jp morgan", "j p morgan"]),
-          makeItem("George Vanderbilt", 4),
-          makeItem("Theodore Roosevelt", 1, ["teddy roosevelt", "roosevelt"]),
-          makeItem("William McKinley", 3, ["mckinley"]),
-          makeItem("Napoleon Bonaparte", 2, ["napoleon"]),
-          makeItem("John Colter", 4),
-          makeItem("Annie Edson Taylor", 4),
-          makeItem("Washington Irving", 4),
-          makeItem("Arthur Conan Doyle", 3, ["conan doyle"]),
-          makeItem("Charles Dickens", 2, ["dickens"]),
-          makeItem("John Keats", 4, ["keats"]),
-          makeItem("Émile Zola", 4, ["emile zola", "zola"]),
-          makeItem("William Shakespeare", 1, ["shakespeare"]),
-          makeItem("John Milton", 4, ["milton"]),
-          makeItem("Henry James", 4),
-          makeItem("Homer", 3),
-          makeItem("Dante Alighieri", 3, ["dante"]),
-          makeItem("Cormac McCarthy", 3, ["mccarthy"]),
-          makeItem("Oakley Hall", 5),
-          makeItem("Samuel Chamberlain", 5),
-          makeItem("Mary Shelley", 2),
-          makeItem("J.R.R. Tolkien", 2, ["jrr tolkien", "tolkien"]),
-          makeItem("E.W. Kemble", 5, ["ew kemble", "kemble"]),
-          makeItem("Albert Bierstadt", 4),
-          makeItem("Frank Tenney Johnson", 4),
-          makeItem("Charles Marion Russell", 4, ["charles russell"]),
-          makeItem("J.M.W. Turner", 4, ["jmw turner", "turner"]),
-          makeItem("Rembrandt", 3),
+          makeItem("The Wild West", 1, ["wild west"]), makeItem("Jesse James", 1), makeItem("Butch Cassidy", 1),
           makeItem("The American Civil War", 1, ["american civil war", "civil war"]),
-          makeItem("The Spanish-American War", 3, ["spanish-american war", "spanish american war"]),
-          makeItem("The Mexican Revolution", 2, ["mexican revolution"]),
-          makeItem("The Mexican-American War", 3, ["mexican-american war", "mexican american war"]),
-          makeItem("The Philippine Insurrection", 4, ["philippine insurrection"]),
-          makeItem("The Johnson County War", 4, ["johnson county war"]),
-          makeItem("The Battle of San Juan Hill", 3, ["battle of san juan hill", "san juan hill battle"]),
-          makeItem("The Black Hills", 3, ["black hills"]),
-          makeItem("The Roanoke Colony", 2, ["roanoke colony", "roanoke"]),
-          makeItem("The women's suffrage movement", 2, ["womens suffrage movement", "women's suffrage", "suffrage movement", "suffragettes"]),
+          makeItem("Theodore Roosevelt", 2, ["teddy roosevelt", "roosevelt"]), makeItem("New Orleans", 2),
+          makeItem("Mark Twain", 2), makeItem("The Sundance Kid", 2, ["sundance kid"]),
+          makeItem("The Dalton Gang", 2, ["dalton gang"]), makeItem("The Wild Bunch", 2, ["wild bunch"]),
           makeItem("The American frontier", 2, ["american frontier", "frontier"]),
-          makeItem("The Wild West", 1, ["wild west"]),
+          makeItem("The women's suffrage movement", 2, ["womens suffrage movement", "women's suffrage", "suffrage movement", "suffragettes"]),
+          makeItem("The Bible", 2, ["bible"]), makeItem("The Industrial Revolution", 2, ["industrial revolution"]),
+          makeItem("William Shakespeare", 2, ["shakespeare"]),
+          makeItem("Charles Dickens", 3, ["dickens"]), makeItem("J.P. Morgan", 3, ["jp morgan", "j p morgan"]),
+          makeItem("Andrew Carnegie", 3), makeItem("Napoleon Bonaparte", 3, ["napoleon"]),
+          makeItem("Arthur Conan Doyle", 3, ["conan doyle"]), makeItem("Mary Shelley", 3),
+          makeItem("J.R.R. Tolkien", 3, ["jrr tolkien", "tolkien"]), makeItem("Frankenstein", 3),
+          makeItem("The Hobbit", 3, ["hobbit"]), makeItem("Hamlet", 3), makeItem("Blood Meridian", 3),
+          makeItem("The Mexican Revolution", 3, ["mexican revolution"]),
+          makeItem("The Mexican-American War", 3, ["mexican-american war", "mexican american war"]),
+          makeItem("The Spanish-American War", 3, ["spanish-american war", "spanish american war"]),
+          makeItem("Niagara Falls", 3), makeItem("The American South", 3, ["american south"]),
+          makeItem("The Great Plains", 3, ["great plains"]), makeItem("The Roanoke Colony", 3, ["roanoke colony", "roanoke"]),
+          makeItem("The Adventures of Huckleberry Finn", 3, ["adventures of huckleberry finn", "huckleberry finn"]),
+          makeItem("The Jungle Book", 3, ["jungle book"]),
+          makeItem("The Assassination of Jesse James by the Coward Robert Ford", 3, ["assassination of jesse james"]),
+          makeItem("Dante's Inferno", 3, ["dantes inferno", "inferno"]), makeItem("The American Dream", 3, ["american dream"]),
+          makeItem("The Legend of Sleepy Hollow", 4, ["legend of sleepy hollow", "sleepy hollow"]),
+          makeItem("The Sears and Roebuck catalogue", 4, ["sears and roebuck catalogue", "sears and roebuck catalog", "sears catalog", "sears catalogue"]),
+          makeItem("The Walking Dead", 4, ["walking dead"]),
+          makeItem("O Brother, Where Art Thou?", 4, ["o brother where art thou", "o brother"]),
+          makeItem("The Call of the Wild", 4, ["call of the wild"]), makeItem("Wuthering Heights", 4),
+          makeItem("The Tempest", 4, ["tempest"]), makeItem("Paradise Lost", 4),
+          makeItem("The Book of Revelation", 4, ["book of revelation", "revelation"]),
+          makeItem("The Arthurian legends", 4, ["arthurian legends", "king arthur"]),
+          makeItem("The Wild West dime novels", 4, ["wild west dime novels", "dime novels"]),
+          makeItem("The American railroad expansion", 4, ["american railroad expansion", "railroad expansion"]),
+          makeItem("The Black Hills", 4, ["black hills"]), makeItem("Folsom Prison", 4),
+          makeItem("San Juan Hill", 4), makeItem("The Battle of San Juan Hill", 4, ["battle of san juan hill", "san juan hill battle"]),
+          makeItem("Frank James", 4), makeItem("Samuel Clemens", 4), makeItem("Cormac McCarthy", 4, ["mccarthy"]),
+          makeItem("Homer", 4), makeItem("Dante Alighieri", 4, ["dante"]), makeItem("Rembrandt", 4),
+          makeItem("J.M.W. Turner", 4, ["jmw turner", "turner"]), makeItem("William McKinley", 4, ["mckinley"]),
+          makeItem("The Pinkerton labour conflicts", 4, ["pinkerton labour conflicts", "pinkerton labor conflicts"]),
           makeItem("The James-Younger Gang", 4, ["james-younger gang", "james younger gang"]),
           makeItem("The Dalton-Doolin Gang", 4, ["dalton-doolin gang", "dalton doolin gang"]),
-          makeItem("The Osage murders", 4, ["osage murders"]),
-          makeItem("The Industrial Revolution", 2, ["industrial revolution"]),
-          makeItem("The American railroad expansion", 3, ["american railroad expansion", "railroad expansion"]),
-          makeItem("The Pinkerton labour conflicts", 3, ["pinkerton labour conflicts", "pinkerton labor conflicts"]),
-          makeItem("New Orleans", 1),
-          makeItem("San Juan Hill", 3),
-          makeItem("Huntington, West Virginia", 4, ["huntington"]),
-          makeItem("Niagara Falls", 2),
-          makeItem("Folsom Prison", 3),
-          makeItem("The Brandywine River", 4, ["brandywine river"]),
-          makeItem("The American South", 2, ["american south"]),
-          makeItem("The Great Plains", 2, ["great plains"]),
-          makeItem("The Hobbit", 2, ["hobbit"]),
-          makeItem("Frankenstein", 1),
-          makeItem("The Legend of Sleepy Hollow", 2, ["legend of sleepy hollow", "sleepy hollow"]),
-          makeItem("The Adventures of Huckleberry Finn", 2, ["adventures of huckleberry finn", "huckleberry finn"]),
-          makeItem("Paradise Lost", 3),
-          makeItem("Dante's Inferno", 2, ["dantes inferno", "inferno"]),
-          makeItem("Hamlet", 2),
-          makeItem("The Tempest", 3, ["tempest"]),
-          makeItem("Wuthering Heights", 3),
-          makeItem("Blood Meridian", 2),
-          makeItem("Warlock", 4),
-          makeItem("The Call of the Wild", 3, ["call of the wild"]),
-          makeItem("The Walking Dead", 2, ["walking dead"]),
-          makeItem("O Brother, Where Art Thou?", 3, ["o brother where art thou", "o brother"]),
-          makeItem("The Assassination of Jesse James by the Coward Robert Ford", 2, ["assassination of jesse james"]),
-          makeItem("The Jungle Book", 2, ["jungle book"]),
-          makeItem("The Bible", 1, ["bible"]),
-          makeItem("The Book of Revelation", 3, ["book of revelation", "revelation"]),
-          makeItem("The Arthurian legends", 3, ["arthurian legends", "king arthur"]),
-          makeItem("The Lady of Shalott", 4, ["lady of shalott"]),
-          makeItem("The Fisher King", 4, ["fisher king"]),
-          makeItem("The Mabinogion", 5, ["mabinogion"]),
-          makeItem("The Sears and Roebuck catalogue", 2, ["sears and roebuck catalogue", "sears and roebuck catalog", "sears catalog", "sears catalogue"]),
+          makeItem("The Osage murders", 4, ["osage murders"]), makeItem("The Johnson County War", 4, ["johnson county war"]),
+          makeItem("The Philippine Insurrection", 4, ["philippine insurrection"]), makeItem("John Colter", 4),
+          makeItem("Annie Edson Taylor", 4), makeItem("George Vanderbilt", 4), makeItem("Washington Irving", 4),
+          makeItem("John Keats", 4, ["keats"]), makeItem("Émile Zola", 4, ["emile zola", "zola"]),
+          makeItem("John Milton", 4, ["milton"]), makeItem("Henry James", 4), makeItem("Albert Bierstadt", 4),
+          makeItem("Frank Tenney Johnson", 4), makeItem("Charles Marion Russell", 4, ["charles russell"]),
           makeItem("The Hudson River School", 4, ["hudson river school"]),
-          makeItem("The American Dream", 2, ["american dream"]),
-          makeItem("The Wild West dime novels", 3, ["wild west dime novels", "dime novels"])
+          makeItem("The Brandywine River", 4, ["brandywine river"]),
+          makeItem("Huntington, West Virginia", 4, ["huntington"]),
+          makeItem("The Lady of Shalott", 4, ["lady of shalott"]), makeItem("The Fisher King", 4, ["fisher king"]),
+          makeItem("Warlock", 4), makeItem("Samuel Chamberlain", 4), makeItem("E.W. Kemble", 4, ["ew kemble", "kemble"]),
+          makeItem("Oakley Hall", 5), makeItem("The Mabinogion", 5, ["mabinogion"])
         ]
       };
 
       const CHALLENGE_POOLS = {
         "Bandit": [
-          makeItem("Hold up 5 townsfolk", 1, ["hold up 5 townsfolk.", "rob 5 townsfolk", "bandit 1"]),
-          makeItem("Rob 2 coaches or return 2 stolen coaches to a Fence", 2, ["rob 2 coaches", "bandit 2"]),
-          makeItem("Rob the cash register in 4 shops in one day", 2, ["rob 4 shops", "rob 4 cash registers", "bandit 3"]),
-          makeItem("Rob 3 coaches or return 3 stolen coaches to a Fence in one day", 3, ["rob 3 coaches", "bandit 4"]),
-          makeItem("Amass a 50 worth of cash and valuables from townsfolk and travellers", 2, ["amass 50 worth", "amass $50", "50 dollars from townsfolk", "bandit 5"]),
-          makeItem("Steal 7 wagons and sell them to the Fence at Emerald Ranch", 3, ["steal 7 wagons", "sell 7 wagons", "bandit 6"]),
-          makeItem("Hogtie someone and leave them on railroad tracks 3 times", 3, ["hogtie on railroad tracks", "railroad tracks 3 times", "bandit 7"]),
-          makeItem("Complete 5 train robberies without dying or being caught", 4, ["5 train robberies", "complete 5 train robberies", "bandit 8"]),
-          makeItem("Amass a $250 bounty in one state", 4, ["250 bounty", "bandit 9"]),
-          makeItem("Steal 5 horses and sell them to the Horse Fence", 5, ["steal 5 horses", "horse fence", "bandit 10"])
+          makeItem("Hold up 5 townsfolk", 1, ["hold up 5 townsfolk.", "rob 5 townsfolk", "bandit 1"], 6),
+          makeItem("Rob 2 coaches or return 2 stolen coaches to a Fence", 2, ["rob 2 coaches", "bandit 2"], 34),
+          makeItem("Rob the cash register in 4 shops in one day", 2, ["rob 4 shops", "rob 4 cash registers", "bandit 3"], 42),
+          makeItem("Rob 3 coaches or return 3 stolen coaches to a Fence in one day", 3, ["rob 3 coaches", "bandit 4"], 66),
+          makeItem("Amass a 50 worth of cash and valuables from townsfolk and travellers", 2, ["amass 50 worth", "amass $50", "50 dollars from townsfolk", "bandit 5"], 28),
+          makeItem("Steal 7 wagons and sell them to the Fence at Emerald Ranch", 3, ["steal 7 wagons", "sell 7 wagons", "bandit 6"], 58),
+          makeItem("Hogtie someone and leave them on railroad tracks 3 times", 3, ["hogtie on railroad tracks", "railroad tracks 3 times", "bandit 7"], 74),
+          makeItem("Complete 5 train robberies without dying or being caught", 4, ["5 train robberies", "complete 5 train robberies", "bandit 8"], 86),
+          makeItem("Amass a $250 bounty in one state", 4, ["250 bounty", "bandit 9"], 16),
+          makeItem("Steal 5 horses and sell them to the Horse Fence", 5, ["steal 5 horses", "horse fence", "bandit 10"], 38)
         ],
         "Explorer": [
-          makeItem("Find a treasure map", 1, ["find a treasure map.", "explorer 1"]),
-          makeItem("Find a treasure (Explorer 2)", 2, ["find a treasure", "explorer 2"]),
-          makeItem("Find a treasure (Explorer 3)", 2, ["explorer 3"]),
-          makeItem("Find a treasure (Explorer 4)", 3, ["explorer 4"]),
-          makeItem("Find a treasure (Explorer 5)", 3, ["explorer 5"]),
-          makeItem("Find a treasure (Explorer 6)", 3, ["explorer 6"]),
-          makeItem("Find a treasure (Explorer 7)", 4, ["explorer 7"]),
-          makeItem("Find a treasure (Explorer 8)", 4, ["explorer 8"]),
-          makeItem("Find a treasure (Explorer 9)", 4, ["explorer 9"]),
-          makeItem("Find a treasure (Explorer 10)", 5, ["explorer 10"])
+          makeItem("Find a treasure map", 1, ["find a treasure map.", "explorer 1"], 14),
+          makeItem("Find a treasure (Explorer 2)", 2, ["find a treasure", "explorer 2"], 52),
+          makeItem("Find a treasure (Explorer 3)", 2, ["explorer 3"], 60),
+          makeItem("Find a treasure (Explorer 4)", 3, ["explorer 4"], 69),
+          makeItem("Find a treasure (Explorer 5)", 3, ["explorer 5"], 77),
+          makeItem("Find a treasure (Explorer 6)", 3, ["explorer 6"], 82),
+          makeItem("Find a treasure (Explorer 7)", 4, ["explorer 7"], 88),
+          makeItem("Find a treasure (Explorer 8)", 4, ["explorer 8"], 93),
+          makeItem("Find a treasure (Explorer 9)", 4, ["explorer 9"], 95),
+          makeItem("Find a treasure (Explorer 10)", 5, ["explorer 10"], 47)
         ],
         "Gambler": [
-          makeItem("Win 5 hands of Poker", 1, ["win 5 hands of poker.", "5 hands of poker", "gambler 1"]),
-          makeItem("Double down and win at Blackjack 5 times", 2, ["double down blackjack", "blackjack 5 times", "gambler 2"]),
-          makeItem("Win 3 games of Five Finger Fillet", 2, ["five finger fillet 3 games", "gambler 3"]),
-          makeItem("Bust one Poker opponent out at Flatneck Station, Saint Denis and Valentine", 3, ["bust poker opponent", "gambler 4"]),
-          makeItem("Win 3 rounds of Dominoes without drawing tiles against 2 or fewer opponents", 3, ["dominoes without drawing", "gambler 5"]),
-          makeItem("Beat the Blackjack dealer in Rhodes and Van Horn", 3, ["blackjack rhodes and van horn", "gambler 6"]),
-          makeItem("Beat the Five Finger Fillet opponent in Strawberry, Valentine and Van Horn", 4, ["five finger fillet strawberry valentine van horn", "gambler 7"]),
-          makeItem("Win 3 hands of Blackjack with 3 hits or more", 5, ["blackjack 3 hits", "gambler 8"]),
-          makeItem("Win 3 games of Dominoes in a row", 4, ["3 games of dominoes in a row", "gambler 9"]),
-          makeItem("Win 3 hands of Poker in a row", 4, ["3 hands of poker in a row", "gambler 10"])
+          makeItem("Win 5 hands of Poker", 1, ["win 5 hands of poker.", "5 hands of poker", "gambler 1"], 10),
+          makeItem("Double down and win at Blackjack 5 times", 2, ["double down blackjack", "blackjack 5 times", "gambler 2"], 44),
+          makeItem("Win 3 games of Five Finger Fillet", 2, ["five finger fillet 3 games", "gambler 3"], 35),
+          makeItem("Bust one Poker opponent out at Flatneck Station, Saint Denis and Valentine", 3, ["bust poker opponent", "gambler 4"], 56),
+          makeItem("Win 3 rounds of Dominoes without drawing tiles against 2 or fewer opponents", 3, ["dominoes without drawing", "gambler 5"], 62),
+          makeItem("Beat the Blackjack dealer in Rhodes and Van Horn", 3, ["blackjack rhodes and van horn", "gambler 6"], 72),
+          makeItem("Beat the Five Finger Fillet opponent in Strawberry, Valentine and Van Horn", 4, ["five finger fillet strawberry valentine van horn", "gambler 7"], 79),
+          makeItem("Win 3 hands of Blackjack with 3 hits or more", 5, ["blackjack 3 hits", "gambler 8"], 5),
+          makeItem("Win 3 games of Dominoes in a row", 4, ["3 games of dominoes in a row", "gambler 9"], 20),
+          makeItem("Win 3 hands of Poker in a row", 4, ["3 hands of poker in a row", "gambler 10"], 30)
         ],
         "Herbalist": [
-          makeItem("Pick 6 Yarrow", 1, ["pick 6 yarrow.", "6 yarrow", "herbalist 1"]),
-          makeItem("Pick and eat 4 species of berry", 1, ["eat 4 species of berry", "4 berries", "herbalist 2"]),
-          makeItem("Craft 7 items using Sage", 2, ["craft 7 items using sage", "herbalist 3"]),
-          makeItem("Pick 5 mushrooms and feed them to your horse", 2, ["5 mushrooms horse", "feed mushrooms to horse", "herbalist 4"]),
-          makeItem("Craft 9 items using Indian Tobacco", 3, ["indian tobacco 9 items", "herbalist 5"]),
-          makeItem("Pick 15 different species of herb", 3, ["15 different herbs", "herbalist 6"]),
-          makeItem("Craft and use 5 Special Miracle Tonics", 3, ["5 special miracle tonics", "herbalist 7"]),
-          makeItem("Use Oleander Sage to craft 6 poison weapons", 4, ["oleander sage poison weapons", "herbalist 8"]),
-          makeItem("Pick one of each species of herb", 5, ["one of each herb", "all herbs", "herbalist 9"]),
-          makeItem("Season and cook all 11 types of meat", 4, ["cook 11 types of meat", "season and cook meat", "herbalist 10"])
+          makeItem("Pick 6 Yarrow", 1, ["pick 6 yarrow.", "6 yarrow", "herbalist 1"], 18),
+          makeItem("Pick and eat 4 species of berry", 1, ["eat 4 species of berry", "4 berries", "herbalist 2"], 40),
+          makeItem("Craft 7 items using Sage", 2, ["craft 7 items using sage", "herbalist 3"], 70),
+          makeItem("Pick 5 mushrooms and feed them to your horse", 2, ["5 mushrooms horse", "feed mushrooms to horse", "herbalist 4"], 64),
+          makeItem("Craft 9 items using Indian Tobacco", 3, ["indian tobacco 9 items", "herbalist 5"], 84),
+          makeItem("Pick 15 different species of herb", 3, ["15 different herbs", "herbalist 6"], 50),
+          makeItem("Craft and use 5 Special Miracle Tonics", 3, ["5 special miracle tonics", "herbalist 7"], 76),
+          makeItem("Use Oleander Sage to craft 6 poison weapons", 4, ["oleander sage poison weapons", "herbalist 8"], 68),
+          makeItem("Pick one of each species of herb", 5, ["one of each herb", "all herbs", "herbalist 9"], 12),
+          makeItem("Season and cook all 11 types of meat", 4, ["cook 11 types of meat", "season and cook meat", "herbalist 10"], 46)
         ],
         "Horseman": [
-          makeItem("Kill 5 rabbits from horseback", 1, ["5 rabbits from horseback", "horseman 1"]),
-          makeItem("Jump over 3 obstacles in 15 seconds", 1, ["jump 3 obstacles", "horseman 2"]),
-          makeItem("Ride from Valentine to Rhodes in less than 5 minutes", 2, ["valentine to rhodes", "horseman 3"]),
-          makeItem("While mounted, drag a victim for 3300 feet using your lasso", 3, ["drag victim 3300 feet", "lasso drag", "horseman 4"]),
-          makeItem("Trample 5 animals while on horseback", 2, ["trample 5 animals", "horseman 5"]),
-          makeItem("Ride from Strawberry to Saint Denis in less than 9 minutes without touching water", 3, ["strawberry to saint denis", "horseman 6"]),
-          makeItem("Kill 7 enemies from horseback without dismounting", 3, ["7 enemies from horseback", "horseman 7"]),
-          makeItem("Kill 9 predators from horseback", 4, ["9 predators from horseback", "horseman 8"]),
-          makeItem("Ride from Van Horn to Blackwater in less than 17 minutes without touching water", 4, ["van horn to blackwater", "horseman 9"]),
-          makeItem("Break every wild horse breed", 5, ["break every wild horse", "horseman 10"])
+          makeItem("Kill 5 rabbits from horseback", 1, ["5 rabbits from horseback", "horseman 1"], 22),
+          makeItem("Jump over 3 obstacles in 15 seconds", 1, ["jump 3 obstacles", "horseman 2"], 48),
+          makeItem("Ride from Valentine to Rhodes in less than 5 minutes", 2, ["valentine to rhodes", "horseman 3"], 26),
+          makeItem("While mounted, drag a victim for 3300 feet using your lasso", 3, ["drag victim 3300 feet", "lasso drag", "horseman 4"], 15),
+          makeItem("Trample 5 animals while on horseback", 2, ["trample 5 animals", "horseman 5"], 54),
+          makeItem("Ride from Strawberry to Saint Denis in less than 9 minutes without touching water", 3, ["strawberry to saint denis", "horseman 6"], 36),
+          makeItem("Kill 7 enemies from horseback without dismounting", 3, ["7 enemies from horseback", "horseman 7"], 78),
+          makeItem("Kill 9 predators from horseback", 4, ["9 predators from horseback", "horseman 8"], 73),
+          makeItem("Ride from Van Horn to Blackwater in less than 17 minutes without touching water", 4, ["van horn to blackwater", "horseman 9"], 8),
+          makeItem("Break every wild horse breed", 5, ["break every wild horse", "horseman 10"], 32)
         ],
         "Master Hunter": [
-          makeItem("Skin 3 deer", 1, ["skin 3 deer.", "master hunter 1"]),
-          makeItem("Collect 3 perfect rabbit pelts", 1, ["3 perfect rabbit pelts", "master hunter 2"]),
-          makeItem("Track 10 different animal species using binoculars", 2, ["track 10 animals binoculars", "master hunter 3"]),
-          makeItem("Call an animal and get a clean kill 5 times", 2, ["call an animal clean kill", "master hunter 4"]),
-          makeItem("Skin 3 black or grizzly bears", 3, ["skin 3 bears", "master hunter 5"]),
-          makeItem("Complete a bow-hunting challenge involving cougars", 4, ["cougar bow hunting", "kill 5 cougars with bow", "master hunter 6"]),
-          makeItem("Use bait to lure and hunt a herbivore and a predator", 3, ["bait herbivore and predator", "master hunter 7"]),
-          makeItem("Catch 3 small fish without a fishing rod", 3, ["3 small fish without fishing rod", "master hunter 8"]),
-          makeItem("Find an opossum playing possum", 4, ["opossum playing possum", "master hunter 9"]),
-          makeItem("Find the Legendary Panther Giaguaro", 5, ["legendary panther giaguaro", "giaguaro", "master hunter 10"])
+          makeItem("Skin 3 deer", 1, ["skin 3 deer.", "master hunter 1"], 4),
+          makeItem("Collect 3 perfect rabbit pelts", 1, ["3 perfect rabbit pelts", "master hunter 2"], 31),
+          makeItem("Track 10 different animal species using binoculars", 2, ["track 10 animals binoculars", "master hunter 3"], 75),
+          makeItem("Call an animal and get a clean kill 5 times", 2, ["call an animal clean kill", "master hunter 4"], 81),
+          makeItem("Skin 3 black or grizzly bears", 3, ["skin 3 bears", "master hunter 5"], 45),
+          makeItem("Complete a bow-hunting challenge involving cougars", 4, ["cougar bow hunting", "kill 5 cougars with bow", "master hunter 6"], 27),
+          makeItem("Use bait to lure and hunt a herbivore and a predator", 3, ["bait herbivore and predator", "master hunter 7"], 61),
+          makeItem("Catch 3 small fish without a fishing rod", 3, ["3 small fish without fishing rod", "master hunter 8"], 41),
+          makeItem("Find an opossum playing possum", 4, ["opossum playing possum", "master hunter 9"], 21),
+          makeItem("Find the Legendary Panther Giaguaro", 5, ["legendary panther giaguaro", "giaguaro", "master hunter 10"], 11)
         ],
         "Sharpshooter": [
-          makeItem("Kill 3 flying birds", 1, ["kill 3 flying birds.", "sharpshooter 1"]),
-          makeItem("Kill 2 different animal species in the same Dead Eye use", 2, ["2 animal species dead eye", "sharpshooter 2"]),
-          makeItem("Kill 5 flying birds from a moving train", 2, ["5 flying birds train", "sharpshooter 3"]),
-          makeItem("Kill someone from at least 80 feet away with a tomahawk", 3, ["80 feet tomahawk", "sharpshooter 4"]),
-          makeItem("Kill 6 animals without switching or reloading your weapon", 3, ["6 animals without reloading", "sharpshooter 5"]),
-          makeItem("Kill someone at least 660 feet away with a long-scoped rifle", 3, ["660 feet rifle", "sharpshooter 6"]),
-          makeItem("Get 7 headshots in a row", 3, ["7 headshots in a row", "sharpshooter 7"]),
-          makeItem("Disarm 3 enemies without reloading or switching your weapon", 4, ["disarm 3 enemies", "sharpshooter 8"]),
-          makeItem("Shoot 3 people's hats off in the same Dead Eye use", 4, ["3 hats off dead eye", "shoot 3 hats", "sharpshooter 9"]),
-          makeItem("Kill 3 flying birds with 3 consecutive long-scoped rifle shots", 5, ["3 flying birds consecutive rifle", "sharpshooter 10"])
+          makeItem("Kill 3 flying birds", 1, ["kill 3 flying birds.", "sharpshooter 1"], 13),
+          makeItem("Kill 2 different animal species in the same Dead Eye use", 2, ["2 animal species dead eye", "sharpshooter 2"], 49),
+          makeItem("Kill 5 flying birds from a moving train", 2, ["5 flying birds train", "sharpshooter 3"], 33),
+          makeItem("Kill someone from at least 80 feet away with a tomahawk", 3, ["80 feet tomahawk", "sharpshooter 4"], 55),
+          makeItem("Kill 6 animals without switching or reloading your weapon", 3, ["6 animals without reloading", "sharpshooter 5"], 85),
+          makeItem("Kill someone at least 660 feet away with a long-scoped rifle", 3, ["660 feet rifle", "sharpshooter 6"], 29),
+          makeItem("Get 7 headshots in a row", 3, ["7 headshots in a row", "sharpshooter 7"], 24),
+          makeItem("Disarm 3 enemies without reloading or switching your weapon", 4, ["disarm 3 enemies", "sharpshooter 8"], 39),
+          makeItem("Shoot 3 people's hats off in the same Dead Eye use", 4, ["3 hats off dead eye", "shoot 3 hats", "sharpshooter 9"], 23),
+          makeItem("Kill 3 flying birds with 3 consecutive long-scoped rifle shots", 5, ["3 flying birds consecutive rifle", "sharpshooter 10"], 43)
         ],
         "Survivalist": [
-          makeItem("Catch 3 Bluegill", 1, ["catch 3 bluegill.", "survivalist 1"]),
-          makeItem("Hand 5 animals into camp or to the Trapper", 1, ["hand 5 animals camp trapper", "survivalist 2"]),
-          makeItem("Hunt 5 animals using the Varmint Rifle", 2, ["5 animals varmint rifle", "survivalist 3"]),
-          makeItem("Craft five different arrow types", 2, ["craft 5 arrow types", "survivalist 4"]),
-          makeItem("Catch fish in two specified locations", 3, ["catch fish two locations", "survivalist 5"]),
-          makeItem("Complete a wildlife scavenging challenge", 3, ["wildlife scavenging challenge", "survivalist 6"]),
-          makeItem("Complete a small-game hunting challenge", 3, ["small game hunting challenge", "survivalist 7"]),
-          makeItem("Craft four special throwable items", 4, ["craft 4 special throwables", "survivalist 8"]),
-          makeItem("Catch a fish weighing at least 19 lbs", 4, ["19 lb fish", "fish 19 lbs", "survivalist 9"]),
-          makeItem("Catch one of each type of fish", 5, ["one of each fish", "all types of fish", "survivalist 10"])
+          makeItem("Catch 3 Bluegill", 1, ["catch 3 bluegill.", "survivalist 1"], 19),
+          makeItem("Hand 5 animals into camp or to the Trapper", 1, ["hand 5 animals camp trapper", "survivalist 2"], 59),
+          makeItem("Hunt 5 animals using the Varmint Rifle", 2, ["5 animals varmint rifle", "survivalist 3"], 53),
+          makeItem("Craft five different arrow types", 2, ["craft 5 arrow types", "survivalist 4"], 67),
+          makeItem("Catch fish in two specified locations", 3, ["catch fish two locations", "survivalist 5"], 71),
+          makeItem("Complete a wildlife scavenging challenge", 3, ["wildlife scavenging challenge", "survivalist 6"], 63),
+          makeItem("Complete a small-game hunting challenge", 3, ["small game hunting challenge", "survivalist 7"], 80),
+          makeItem("Craft four special throwable items", 4, ["craft 4 special throwables", "survivalist 8"], 89),
+          makeItem("Catch a fish weighing at least 19 lbs", 4, ["19 lb fish", "fish 19 lbs", "survivalist 9"], 37),
+          makeItem("Catch one of each type of fish", 5, ["one of each fish", "all types of fish", "survivalist 10"], 25)
         ],
         "Weapons Expert": [
-          makeItem("Kill 3 enemies with a knife", 1, ["kill 3 enemies knife", "weapons expert 1"]),
-          makeItem("Kill 3 enemies in 10 seconds using only throwing knives", 2, ["3 enemies 10 seconds throwing knives", "weapons expert 2"]),
-          makeItem("Kill 3 birds of prey using only a tomahawk", 3, ["3 birds of prey tomahawk", "weapons expert 3"]),
-          makeItem("Kill 10 enemies with a shotgun using crafted ammunition", 3, ["10 enemies shotgun crafted ammo", "weapons expert 4"]),
-          makeItem("Kill 5 mounted enemies using one throwing knife each", 3, ["5 mounted enemies throwing knife", "weapons expert 5"]),
-          makeItem("Kill 4 enemies with a single stick of dynamite", 3, ["4 enemies single dynamite", "weapons expert 6"]),
-          makeItem("Kill 4 enemies in a single Dead Eye use using throwing knives", 4, ["4 enemies dead eye throwing knives", "weapons expert 7"]),
-          makeItem("Kill 15 enemies with a long-barrelled sidearm", 4, ["15 enemies long barrelled sidearm", "weapons expert 8"]),
-          makeItem("Kill 9 enemies from behind using a bow", 4, ["9 enemies from behind bow", "weapons expert 9"]),
-          makeItem("Kill a grizzly bear without taking damage, using only throwing knives", 5, ["grizzly bear throwing knives", "weapons expert 10"])
+          makeItem("Kill 3 enemies with a knife", 1, ["kill 3 enemies knife", "weapons expert 1"], 17),
+          makeItem("Kill 3 enemies in 10 seconds using only throwing knives", 2, ["3 enemies 10 seconds throwing knives", "weapons expert 2"], 57),
+          makeItem("Kill 3 birds of prey using only a tomahawk", 3, ["3 birds of prey tomahawk", "weapons expert 3"], 65),
+          makeItem("Kill 10 enemies with a shotgun using crafted ammunition", 3, ["10 enemies shotgun crafted ammo", "weapons expert 4"], 87),
+          makeItem("Kill 5 mounted enemies using one throwing knife each", 3, ["5 mounted enemies throwing knife", "weapons expert 5"], 92),
+          makeItem("Kill 4 enemies with a single stick of dynamite", 3, ["4 enemies single dynamite", "weapons expert 6"], 7),
+          makeItem("Kill 4 enemies in a single Dead Eye use using throwing knives", 4, ["4 enemies dead eye throwing knives", "weapons expert 7"], 83),
+          makeItem("Kill 15 enemies with a long-barrelled sidearm", 4, ["15 enemies long barrelled sidearm", "weapons expert 8"], 90),
+          makeItem("Kill 9 enemies from behind using a bow", 4, ["9 enemies from behind bow", "weapons expert 9"], 51),
+          makeItem("Kill a grizzly bear without taking damage, using only throwing knives", 5, ["grizzly bear throwing knives", "weapons expert 10"], 9)
         ]
       };
       const CHALLENGE_TYPES = Object.keys(CHALLENGE_POOLS);
@@ -2026,6 +2032,7 @@
         krillionRafId: null,
         krillionAnsweredCurrent: false,
         krillionPendingSuggestion: null,
+        soundEnabled: true,
         stats: {
           daysPlayed: 0,
           outlawWins: 0,
@@ -2071,41 +2078,37 @@
         const cloned = items.map((it) => ({ ...it }));
         if (!cloned.length) return cloned;
 
-        const promptKey = `${promptObj.id || "prompt"}:${promptObj.question || ""}`;
-        const runSeed = getCurrentRunSeed();
-        const scored = cloned.map((item, idx) => {
-          const itemSeed = hashSeed(`${promptKey}|${item.name}|${runSeed}`);
-          const jitter = ((itemSeed % 1000) / 1000) * 0.45;
-          const relaxedBase = item.tier <= 2 ? item.tier + 0.35 : item.tier;
-          const isElkInLegendaries = promptObj.poolKey === "legendaries" && normalizeGuess(item.name).includes("elk");
-          const adjusted = isElkInLegendaries ? Math.max(relaxedBase, 3.6) : relaxedBase;
-          return { idx, score: adjusted + jitter, origTier: item.tier };
-        });
+        // Combined Challenge prompts: sort deterministically by unique integer rarityScore
+        // and slice into exact tier quotas (for n=20: T1=1, T2=2, T3=5, T4=10, T5=2).
+        if (promptObj && promptObj.isChallengePair) {
+          cloned.sort((a, b) => {
+            const sa = typeof a.rarityScore === "number" ? a.rarityScore : 50;
+            const sb = typeof b.rarityScore === "number" ? b.rarityScore : 50;
+            if (sa !== sb) return sa - sb;
+            return a.name.localeCompare(b.name);
+          });
+          const n = cloned.length;
+          const t1Count = Math.max(1, Math.round(n * 0.05));
+          const t2Count = Math.max(1, Math.round(n * 0.125));
+          const t3Count = Math.max(1, Math.round(n * 0.25));
+          const t5Count = Math.min(2, Math.max(1, n - (t1Count + t2Count + t3Count + 1)));
+          const t1End = t1Count;
+          const t2End = t1End + t2Count;
+          const t3End = t2End + t3Count;
+          const t4End = n - t5Count;
 
-        scored.sort((a, b) => a.score - b.score);
-        const n = scored.length;
-        const t5Count = (hashSeed(`${promptKey}|t5|${runSeed}`) % 2 === 0) ? 1 : 2;
+          cloned.forEach((item, rank) => {
+            if (rank < t1End) item.tier = 1;
+            else if (rank < t2End) item.tier = 2;
+            else if (rank < t3End) item.tier = 3;
+            else if (rank < t4End) item.tier = 4;
+            else item.tier = 5;
+          });
+          return cloned;
+        }
 
-        const t1Count = Math.max(1, Math.round(n * 0.05));
-        const t2Count = Math.max(1, Math.round(n * 0.125));
-        const t3Count = Math.max(1, Math.round(n * 0.25));
-
-        const t1End = Math.min(n - 4, t1Count);
-        const t2End = Math.min(n - 3, t1End + t2Count);
-        const t3End = Math.min(n - 2, t2End + t3Count);
-        const t4End = Math.max(t3End + 1, n - t5Count);
-
-        scored.forEach((entry, rank) => {
-          let newTier = 4;
-          if (rank < t1End) newTier = 1;
-          else if (rank < t2End) newTier = 2;
-          else if (rank < t3End) newTier = 3;
-          else if (rank < t4End) newTier = 4;
-          else newTier = 5;
-          cloned[entry.idx].tier = newTier;
-        });
-
-        return capGunslingersForPrompt(promptObj, cloned);
+        // Standard K_POOLS prompts: keep exact curated tiers and ordering.
+        return cloned;
       }
 
       function computePromptRarityScore(promptObj, pool) {
@@ -2136,17 +2139,29 @@
           if (parsed && parsed.stats) {
             state.stats = { ...state.stats, ...parsed.stats };
           }
-        } catch (err) {
-          // ignore storage restrictions
-        }
+          if (parsed && typeof parsed.soundEnabled === "boolean") {
+            state.soundEnabled = parsed.soundEnabled;
+          }
+        } catch (err) {}
+      }
+
+      function saveStats() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ stats: state.stats, soundEnabled: state.soundEnabled }));
+        } catch (err) {}
+      }
+
+      function renderSoundToggle() {
+        const btn = document.getElementById("toggleSoundBtn");
+        if (!btn) return;
+        btn.textContent = state.soundEnabled ? "🔊 Sound" : "🔇 Muted";
+        btn.setAttribute("aria-pressed", String(state.soundEnabled));
       }
 
       function saveStats() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({ stats: state.stats }));
-        } catch (err) {
-          // ignore storage restrictions
-        }
+        } catch (err) {}
       }
 
       function showToast(msg) {
@@ -2590,6 +2605,16 @@
         const matched = matchKrillionItem(trimmed, promptObj.pool, { isChallenge: Boolean(promptObj.isChallengePair) });
         if (!matched) {
           state.krillionPendingSuggestion = null;
+          const inputEl = document.getElementById("krillionInput");
+          if (inputEl) {
+            inputEl.classList.remove("input-shake");
+            void inputEl.offsetWidth;
+            inputEl.classList.add("input-shake");
+            clearTimeout(inputEl._shakeTimer);
+            inputEl._shakeTimer = setTimeout(() => {
+              inputEl.classList.remove("input-shake");
+            }, 460);
+          }
           if (feedbackEl) {
             feedbackEl.textContent = `"${trimmed}" isn't on the list for this prompt — try again before time runs out!`;
           }
@@ -2597,22 +2622,14 @@
         }
 
         if (matched.autocorrected && !forceAccept) {
-          state.krillionPendingSuggestion = { raw: trimmed, name: matched.item.name };
+          const inputEl = document.getElementById("krillionInput");
+          if (inputEl) {
+            inputEl.value = matched.item.name;
+            inputEl.focus();
+          }
+          state.krillionPendingSuggestion = { raw: matched.item.name, name: matched.item.name };
           if (feedbackEl) {
-            const safeName = matched.item.name.replace(/"/g, "&quot;");
-            feedbackEl.innerHTML = `
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 14px; border-radius:10px; border:1.5px solid #e4ba6c; background:rgba(228,186,108,0.14); color:#f7d58b; font-size:0.96rem; font-weight:700;">
-                <span>Did you mean <strong style="color:#fff4d6; text-decoration:underline;">${matched.item.name}</strong>? (Press Enter again or click to confirm)</span>
-                <button type="button" id="confirmDidYouMeanBtn" class="btn-primary" data-suggest="${safeName}" style="padding:7px 14px; font-size:0.86rem;">Yes, submit ${matched.item.name}</button>
-              </div>
-            `;
-            const btn = document.getElementById("confirmDidYouMeanBtn");
-            if (btn) {
-              btn.addEventListener("click", () => {
-                state.krillionPendingSuggestion = null;
-                submitKrillionAnswer(matched.item.name, true);
-              });
-            }
+            feedbackEl.textContent = `Autofilled "${matched.item.name}" — press Enter again to confirm.`;
           }
           return;
         }
@@ -2641,26 +2658,74 @@
 
         renderKrillionStage();
         renderHeaderAndMetrics();
-        animateKrillionRarityReveal(matched.item.tier);
-        if (matched.item.tier === 5) {
-          triggerGunslingerBurst();
-        }
+
+        const answerInput = document.getElementById("krillionInput");
+        if (answerInput) answerInput.blur();
+        setTimeout(() => {
+          const revealedBanner = document.querySelector("#krillionResultCard .tier-banner");
+          if (revealedBanner) {
+            revealedBanner.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        }, 300);
+
+        animateKrillionRarityReveal(matched.item.tier, () => {
+          if (state.krillionIndex === 6) {
+            setTimeout(() => {
+              if (state.krillionIndex === 6 && state.krillionAnsweredCurrent) {
+                advanceKrillionQuestion();
+              }
+            }, 2000);
+          }
+        });
       }
 
-      function animateKrillionRarityReveal(finalTier) {
+      // Steps through tiers 1 -> finalTier with bounce before applying Gunslinger glow & sparks.
+      function animateKrillionRarityReveal(finalTier, onComplete) {
         const banner = document.querySelector("#krillionResultCard .tier-banner");
-        if (!banner || !finalTier || !KRILLION_TIERS[finalTier]) return;
+        if (!banner || !finalTier || !KRILLION_TIERS[finalTier]) {
+          if (typeof onComplete === "function") onComplete();
+          return;
+        }
+        const badgeEl = banner.querySelector(".tier-badge-name");
+        const ptsEl = banner.querySelector(".tier-banner-top strong");
+        const lastRec = state.krillionResults[state.krillionResults.length - 1];
+        const answerLabel = lastRec ? lastRec.answerLabel : "";
+
+        banner.classList.remove("gunslinger-hit");
         banner.classList.add("rarity-reveal");
         let currentTier = 1;
         const showTier = () => {
           const info = KRILLION_TIERS[currentTier];
+          const isFinal = currentTier >= finalTier;
           banner.style.setProperty("--reveal-color", info.color);
-          if (currentTier >= finalTier) {
+
+          if (badgeEl) {
+            const prefix = isFinal && currentTier === 5 ? "★ " : "";
+            badgeEl.textContent = `${prefix}${info.label.toUpperCase()} — ${answerLabel}`;
+          }
+          if (ptsEl) {
+            ptsEl.textContent = `+${info.points} pts`;
+          }
+
+          // Re-trigger the bounce animation on every tier step
+          banner.classList.remove("tier-bounce");
+          void banner.offsetWidth;
+          banner.classList.add("tier-bounce");
+
+          if (isFinal) {
             banner.style.setProperty("--tier-color", info.color);
+            playTierFinalSound(finalTier);
+            if (finalTier === 5) {
+              banner.classList.remove("tier-bounce");
+              banner.classList.add("gunslinger-hit");
+              triggerGunslingerBurst();
+            }
+            if (typeof onComplete === "function") onComplete();
             return;
           }
+          playTierStepPop(currentTier);
           currentTier += 1;
-          setTimeout(showTier, 230);
+          setTimeout(showTier, 520);
         };
         showTier();
       }
@@ -2741,7 +2806,7 @@
         startGate.style.display = "none";
         activeArea.style.display = "block";
 
-        if (state.krillionIndex >= 7 || state.krillionResults.length >= 7) {
+        if (state.krillionIndex >= 7) {
           formEl.style.display = "none";
           resultCard.style.display = "none";
           if (feedbackEl) feedbackEl.innerHTML = "";
@@ -2780,7 +2845,14 @@
               const chips = sortedPool
                 .map((item) => {
                   const tInfo = KRILLION_TIERS[item.tier];
-                  return `<span class="answer-chip" data-name="${item.name.toLowerCase()}" style="border-color:${tInfo.color}; color:${tInfo.color};">${tInfo.emoji} ${item.name} (${tInfo.label})</span>`;
+                  const note = item.tier === 5 ? getGunslingerInfo(item.name) : "";
+                  const noteHtml = note
+                    ? `<div style="margin-top:4px; font-size:0.74rem; color:#f4ead8; opacity:0.9; font-weight:400; line-height:1.35;">${note}</div>`
+                    : "";
+                  const chipStyle = note
+                    ? `border-color:${tInfo.color}; color:${tInfo.color}; border-radius:10px; padding:6px 10px; max-width:100%;`
+                    : `border-color:${tInfo.color}; color:${tInfo.color};`;
+                  return `<span class="answer-chip" data-name="${item.name.toLowerCase()}" style="${chipStyle}">${tInfo.emoji} ${item.name} (${tInfo.label})${noteHtml}</span>`;
                 })
                 .join("");
               return `
@@ -2870,10 +2942,10 @@
 
           resultCard.style.display = "block";
           resultCard.innerHTML = `
-            <div class="tier-banner ${isGunslinger ? "gunslinger-hit" : ""}" style="--tier-color:${tierColor};">
+            <div class="tier-banner" style="--tier-color:${KRILLION_TIERS[1].color};">
               <div class="tier-banner-top">
-                <span class="tier-badge-name">${isGunslinger ? "★ " : ""}${lastRec.tierLabel.toUpperCase()} — ${lastRec.answerLabel}</span>
-                <strong style="font-family:'JetBrains Mono', monospace; color:var(--gold-bright);">+${lastRec.points} pts</strong>
+                <span class="tier-badge-name">${KRILLION_TIERS[1].label.toUpperCase()} — ${lastRec.answerLabel}</span>
+                <strong style="font-family:'JetBrains Mono', monospace; color:var(--gold-bright);">+${KRILLION_TIERS[1].points} pts</strong>
               </div>
               ${lastRec.autocorrected ? `<p class="muted-copy" style="font-size:0.78rem; margin-top:4px;">Matched via close spelling.</p>` : ""}
               <div style="margin-top:12px; display:flex; justify-content:flex-end;">
@@ -2974,6 +3046,14 @@
 
         try {
           loadSavedStats();
+          renderSoundToggle();
+
+          bindClick("toggleSoundBtn", () => {
+            state.soundEnabled = !state.soundEnabled;
+            saveStats();
+            renderSoundToggle();
+            if (state.soundEnabled) playTierStepPop(3);
+          });
 
           const legendEl = document.getElementById("tierLegendList");
           if (legendEl) {
